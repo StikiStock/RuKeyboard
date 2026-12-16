@@ -5,7 +5,7 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 139 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 139.5 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
   <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -17,7 +17,7 @@
 
 1. Download **RuKeyboard-windows-x64.zip** from [Releases](https://github.com/StikiStock/RuKeyboard/releases/latest), extract it, and run **RuKeyboard.exe**.
 2. Click a text field in your browser, chat app, or editor. Click letters on RuKeyboard. Your cursor stays in the text field.
-3. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> to hide the keyboard. Press it again to bring it back.
+3. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> to hide the keyboard. Press it again to bring it back. The top bar shows your active shortcut beside the logo.
 
 Try typing **молоко** and clicking **Ударение** after the last vowel. You’ll get **молоко́**. The stress mark is a combining acute accent, so its placement depends on the destination font.
 

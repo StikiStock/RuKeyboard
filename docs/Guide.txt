@@ -88,7 +88,9 @@ clipboard alone.
 
 General and controls
 --------------------
-* Ctrl+Alt+K shows or hides the keyboard. In Settings, click the shortcut
+* The top bar shows the active shortcut beside the logo. The default is
+  Ctrl+Alt+K. If you see "No shortcut", choose another combination.
+  To change the shortcut, open Settings > General, click the shortcut
   button, press a key on its own or with Ctrl, Alt, Shift or Win, then Save.
   Include at least one non-modifier key. Default restores Ctrl+Alt+K.
   Windows may reserve shortcuts or another program may already use one.

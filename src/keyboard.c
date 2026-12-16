@@ -163,19 +163,37 @@ static BOOL modifier(int key) {
     return key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN ||
            key == VK_RWIN || (key >= VK_LSHIFT && key <= VK_RMENU);
 }
-static void showKey(HWND h, WORD k) {
-    candidate = k;
-    recording = FALSE;
-    WCHAR name[64] = {0}, text[110];
+static void shortcutText(WORD k, WCHAR *text, BOOL spaced) {
+    WCHAR name[64] = {0};
     UINT vk = LOBYTE(k), flags = HIBYTE(k);
     LONG scan = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC) << 16;
     if (flags & HOTKEYF_EXT)
         scan |= 1 << 24;
     if (!GetKeyNameTextW(scan, name, ARRAYSIZE(name)))
         wsprintfW(name, L"Key %02X", vk);
-    wsprintfW(text, L"%s%s%s%s%s", flags & WINFLAG ? L"Win+" : L"",
-              flags & HOTKEYF_CONTROL ? L"Ctrl+" : L"", flags & HOTKEYF_ALT ? L"Alt+" : L"",
-              flags & HOTKEYF_SHIFT ? L"Shift+" : L"", name);
+    LPCWSTR separator = spaced ? L" + " : L"+";
+    text[0] = 0;
+    static const struct {
+        UINT mask;
+        LPCWSTR name;
+    } mods[] = {{WINFLAG, L"Win"},
+                {HOTKEYF_CONTROL, L"Ctrl"},
+                {HOTKEYF_ALT, L"Alt"},
+                {HOTKEYF_SHIFT, L"Shift"}};
+    for (int i = 0; i < ARRAYSIZE(mods); i++) {
+        if (flags & mods[i].mask) {
+            lstrcatW(text, mods[i].name);
+            lstrcatW(text, separator);
+        }
+    }
+    lstrcatW(text, name);
+}
+static void showKey(HWND h, WORD k) {
+    candidate = k;
+    recording = FALSE;
+    WCHAR text[110];
+    UINT flags = HIBYTE(k);
+    shortcutText(k, text, FALSE);
     SetDlgItemTextW(h, 201, text);
     SetDlgItemTextW(h, 205,
                     !(flags & (WINFLAG | HOTKEYF_CONTROL | HOTKEYF_ALT))
@@ -223,6 +241,7 @@ static BOOL bindKey(WORD k) {
         UnregisterHotKey(mainWin, shortcut);
     shortcut = k;
     registered = TRUE;
+    InvalidateRect(mainWin, NULL, FALSE);
     return TRUE;
 }
 
@@ -1095,6 +1114,37 @@ static void drawMark(HDC dc, int d) {
     if (headerIcon)
         DrawIconEx(dc, pad, 5, headerIcon, d, d, 0, NULL, DI_NORMAL);
 }
+// Keep the shortcut inside the existing draggable area. Only show the live binding.
+static void drawShortcut(HDC dc, const Palette *p) {
+    int left = pad + header - 10 + header / 5;
+    int space = keys[0].box.left - left - 6;
+    if (space < 36)
+        return;
+    HFONT old = SelectObject(dc, bar);
+    WCHAR text[110] = L"No shortcut";
+    SIZE size = {0};
+    for (int pass = 0; pass < 2; pass++) {
+        if (registered)
+            shortcutText(shortcut, text, pass == 0);
+        GetTextExtentPoint32W(dc, text, lstrlenW(text), &size);
+        if (size.cx + 16 <= space)
+            break;
+    }
+    int height = min(header - 8, size.cy + 6);
+    RECT badge = {left, (header - height) / 2, left + min(space, max(height, size.cx + 16)),
+                  (header + height) / 2};
+    HGDIOBJ brush = SelectObject(dc, GetStockObject(DC_BRUSH));
+    HGDIOBJ pen = SelectObject(dc, GetStockObject(NULL_PEN));
+    SetDCBrushColor(dc, p->hover);
+    RoundRect(dc, badge.left, badge.top, badge.right, badge.bottom, 8, 8);
+    SelectObject(dc, pen);
+    SelectObject(dc, brush);
+    SetTextColor(dc, p->ink);
+    InflateRect(&badge, -5, 0);
+    DrawTextW(dc, text, -1, &badge,
+              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+    SelectObject(dc, old);
+}
 static void updateTips(HWND h) {
     if (!tips)
         return;
@@ -1167,6 +1217,8 @@ static void paint(HWND h) {
     prepareFonts(size);
     if (dirty.top < header && dirty.left < pad + header)
         drawMark(dc, header - 10);
+    if (dirty.top < header && count && dirty.left < keys[0].box.left)
+        drawShortcut(dc, p);
     for (int i = 0; i < count; i++) {
         Key k = keys[i];
         RECT r = k.box;
