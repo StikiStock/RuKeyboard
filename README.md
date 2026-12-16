@@ -5,7 +5,7 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 148.5 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 154 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
   <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -20,6 +20,18 @@
 3. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> to hide the keyboard. Press it again to bring it back. The top bar shows your active shortcut beside the logo.
 
 Try typing **молоко** and clicking **Ударение** after the last vowel. You’ll get **молоко́**. The stress mark is a combining acute accent, so its placement depends on the destination font.
+
+## Type with your physical keyboard
+
+Keep Windows set to English. Click the keyboard button beside the shortcut or press **Ctrl+Alt+R**. When the button reads **RU**, use the small Latin letters as a guide. Each key lights up as you press it.
+
+![Physical mode showing the F key highlighted on the Russian letter а](docs/images/physical.png)
+
+Try typing `ghbdtn` on the standard layout to get **привет**. On the phonetic layout, type `privet`. Hold Shift for capitals. Ctrl, Alt and Windows shortcuts pass through, apart from the two shortcuts you assign to RuKeyboard.
+
+- Click **RU** or press **Ctrl+Alt+R** again to stop. Change or clear this shortcut under **Settings → Keyboard**.
+- Hiding the window suspends remapping. Showing it again resumes the mode. Every launch starts with physical mode off.
+- Physical mode uses a Windows keyboard hook only while active and visible. It works across apps and does not log or transmit text. Turn it off before typing passwords or sharing sensitive input, since pressed keys are highlighted onscreen.
 
 ## Choose a layout
 

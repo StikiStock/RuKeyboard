@@ -35,19 +35,46 @@ controls its font. An old Tahoma preference reverts to Segoe UI.
 
 Keyboard
 --------
-Choose Standard (ЙЦУКЕН) or Phonetic (QWERTY). Both type Cyrillic and
-leave the physical keyboard layout unchanged. The phonetic option uses
-these Windows-style correspondences, with the remaining letters at the
-edges of the rows. Set Latin hints to Phonetic layout only, Both layouts
-or Off. Hints disappear on small keys. Standard hints show QWERTY key
-positions. Phonetic hints follow the correspondences below.
+Choose Standard (ЙЦУКЕН) or Phonetic (QWERTY). Both layouts work without
+installing Russian in Windows. Choose when to display Latin hints in
+Settings > Keyboard. Physical mode always shows the hints.
 
-     Q W E R T Y U I O P
-   ё я в е р т ы у и о п ш щ
-     A S D F G H J K L
-     а с д ф г ч й к л ъ э
-     Z X C V B N M
-     з х ц ж б н м ь ю
+Physical keyboard mode
+----------------------
+Click the keyboard icon next to the shortcut or press Ctrl+Alt+R. The
+button changes from Off to RU. Press it again to return to normal input.
+To change the global shortcut, open Settings > Keyboard, click the shortcut
+field, press a combination and Save. Clear and Save disables the shortcut.
+If the default is already reserved, use the button to enable the mode.
+
+On a US QWERTY keyboard, each row below shows physical positions followed
+by Standard and Phonetic output. Try ghbdtn (Standard) or privet (Phonetic)
+to type привет. A held Shift or Caps Lock changes the displayed case.
+Keys outside the three rows keep their normal function.
+
+    ` Q W E R T Y U I O P [ ]
+    ё й ц у к е н г ш щ з х ъ
+    ё я в е р т ы у и о п ш щ
+
+      A S D F G H J K L ; '
+      ф ы в а п р о л д ж э
+      а с д ф г ч й к л ъ э
+
+        Z X C V B N M , .
+        я ч с м и т ь б ю
+        з х ц ж б н м ь ю
+
+RuKeyboard uses a Windows keyboard hook only while physical mode is on
+and the window is visible. Hiding suspends it until the keyboard is shown.
+Using the mode shortcut while hidden shows the keyboard in RU mode.
+Exiting removes the mapping. Each new session starts with the mode off.
+The shortcut preference is saved. Typed text is never saved or sent online.
+
+Physical mode affects the focused app. Turn it off before entering
+passwords or sensitive text since key highlights are visible to others.
+Ctrl, Alt and Windows shortcuts keep working except for assigned hotkeys.
+Other keyboard layouts may have different printed key labels. Secure or
+elevated windows and apps that ignore Unicode input may not work.
 
 Updating
 --------
