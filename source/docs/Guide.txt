@@ -1,0 +1,166 @@
+RuKeyboard for Windows 10 and 11 (x64)
+======================================
+
+Run RuKeyboard.exe from a writable folder. It works offline and needs no
+installer, Russian language pack, AutoHotkey, or separate runtime. The binary
+is unsigned. The visual reference was the keyboard at en.openrussian.org.
+
+Settings
+--------
+Click the gear or right-click the tray icon and choose Settings. Preview
+changes, then Save to keep them or Cancel to revert. Hide and show the
+keyboard without losing the open dialog or pending edits. Exit discards
+unsaved changes. Reset defaults is a preview until you click Save.
+
+Appearance
+----------
+Left-click the palette to cycle through White, Ivory, Mist, Slate,
+Dusk and Dark. Right-click for direct selection. Windows follows your
+Windows app color preference. The Settings dialog uses system controls.
+
+Window corners offers Square, Subtle and Rounded on Windows 11. Windows
+controls the actual rounding. Where unsupported, including Windows 10,
+the keyboard keeps square edges. Transparency can affect eligibility for
+rounding. The previous hard-edged clipping method has been removed.
+
+Set opacity between 20% and 100%. Full opacity on hover keeps the keys
+clear while pointing at them. Letter size scales the glyphs from 70% to
+140% relative to the key dimensions, limited to fit the grid.
+
+Choose Segoe UI, Calibri, Verdana, Georgia or Handwritten for the key
+labels. Check Bold letters for a heavier stroke. Handwritten uses a
+bundled Cyrillic font. Windows may substitute missing system fonts.
+The keyboard sends ordinary Russian text. The destination application
+controls its font. An old Tahoma preference reverts to Segoe UI.
+
+Keyboard
+--------
+Choose Standard (ЙЦУКЕН) or Phonetic (QWERTY). Both type Cyrillic and
+leave the physical keyboard layout unchanged. The phonetic option uses
+these Windows-style correspondences, with the remaining letters at the
+edges of the rows. Set Latin hints to Phonetic layout only, Both layouts
+or Off. Hints disappear on small keys. Standard hints show QWERTY key
+positions. Phonetic hints follow the correspondences below.
+
+     Q W E R T Y U I O P
+   ё я в е р т ы у и о п ш щ
+     A S D F G H J K L
+     а с д ф г ч й к л ъ э
+     Z X C V B N M
+     з х ц ж б н м ь ю
+
+Updating
+--------
+Choose Exit from the old tray icon. Extract RuKeyboard.exe into the same
+folder and start it. Leave RussianKeyboard.ini in place for the first run.
+RuKeyboard copies the settings to RuKeyboard.ini if it does not exist.
+The original file is left intact. You can archive the old INI and EXE
+after checking the new version. Run only one version at a time.
+
+An enabled startup entry pointing to RussianKeyboard.exe in that folder
+is updated for RuKeyboard.exe. An existing RuKeyboard startup entry takes
+priority. Entries for other folders are left alone.
+
+Typing
+------
+Focus a text field in another application, then click a key. The keyboard
+remains on top. Caps toggles case for this session. Пробел means Space.
+
+* Click either Shift key, then Enter, to send Shift+Enter. In apps that
+  use this shortcut for a new line, this lets you continue a message.
+  Each app decides how to handle the shortcut. Shift clears after Enter
+  or one Russian letter, and on hide. Caps alone leaves Enter unchanged.
+* Tap the top-right Backspace key (arrow with an x) to delete once. Hold
+  it to repeat after a short pause. Delay and rate follow Windows keyboard
+  preferences. Release or move off the key to stop. Changing focus or
+  hiding the keyboard also cancels repetition.
+* Click Ударение just after a vowel to add the combining acute accent
+  U+0301, as in молоко́. The destination font and application determine
+  its appearance and how Backspace handles the accent. Rapid duplicate
+  accent clicks in the same field are ignored. The app does not read
+  the text in the destination field or validate the vowel.
+
+Release physical modifier keys before clicking. Windows can prevent ordinary
+applications from sending input to elevated windows and secure desktops.
+Some games and custom text fields ignore Unicode input. Settings and popup
+menus temporarily take focus. The typing keys use SendInput and leave the
+clipboard alone.
+
+General and controls
+--------------------
+* The top bar shows the active shortcut beside the logo. The default is
+  Ctrl+Alt+K. If you see "No shortcut", choose another combination.
+  To change the shortcut, open Settings > General, click the shortcut
+  button, press a key on its own or with Ctrl, Alt, Shift or Win, then Save.
+  Include at least one non-modifier key. Default restores Ctrl+Alt+K.
+  Windows may reserve shortcuts or another program may already use one.
+  If registration fails, your previous shortcut stays active.
+  New custom choices show a warning before activation. A global shortcut
+  can intercept typing and app commands. For example, Shift+K can prevent
+  a capital K, and Shift+Enter can interfere with typing a new line.
+  Use the tray menu to access Settings if a shortcut gets in your way.
+* Drag the header, Theme or Settings to move the keyboard, even while
+  Settings is open. Drag edges or corners to resize. In General, lock
+  either movement or resizing independently, or enable edge snapping.
+  Reset size and position acts immediately, including from the tray.
+* The dash hides the keyboard in the notification area. Click the tray
+  icon to toggle visibility. Right-click to access Settings or Exit. The
+  top-right x exits by default. Check Hide in tray when closed to make
+  it hide the keyboard instead. Exit in the tray menu always quits.
+  Relaunching the program reveals a hidden instance.
+* Right-click the top bar or the tray icon for Lock position and Lock
+  size. Both are independent and take effect immediately. Menu changes
+  persist even if you cancel other edits in Settings. Right-clicking the
+  palette still opens the theme list. Hide in tray when closed and Launch
+  on startup are also available from the menu.
+* Launch on startup opens the app in the tray when you sign in. It
+  writes a RuKeyboard value in the current user's registry under
+  Software\Microsoft\Windows\CurrentVersion\Run. Disable it before moving
+  or deleting the executable. If a different copy is registered, select
+  Launch on startup from the new location to update the stored path.
+* Position, size, appearance and shortcut are kept in RuKeyboard.ini beside the
+  program, or in %LOCALAPPDATA% if the folder is read-only. Exit and
+  move both current and legacy INI files out of the folder to start fresh.
+
+Rebuild on Windows
+------------------
+1. Extract the complete ZIP. Download Zig 0.13.0 for Windows x86_64 from
+   https://ziglang.org/download/ and extract the compiler.
+2. Open Command Prompt in the extracted src folder. Put the directory
+   containing zig.exe on PATH for this session, adjusting the path below.
+
+   set "PATH=C:\Tools\zig-windows-x86_64-0.13.0;%PATH%"
+   zig version
+   build.cmd
+
+3. The script compiles app.rc with the manifest, icons and embedded font, then compiles
+   keyboard.c and links src\RuKeyboard.exe. Keep the source in UTF-8.
+   The first build can take several minutes while Zig populates its cache.
+   Only the EXE is needed on the destination computer.
+
+Cross-compilation from Linux also works. Run the two zig commands from
+build.cmd in src, omitting the Windows error handler after the rc command.
+All three ICO resources are included. Each comes from src/logo.svg.
+The keyboard, Settings and tray use a dark or pale letter for contrast.
+The Explorer icon has a fine outline to work on different backgrounds.
+To regenerate the ICO files, install Node.js and Inkscape and run
+node make-icon.js from src. The palette and settings cog are drawn
+directly by the app with the same anti-aliasing routine.
+
+Handwritten font
+----------------
+RK Hand is a renamed subset of Marck Script by Denis Masharov and Marck
+Fogel. The original font is at https://github.com/google/fonts/tree/main/ofl/marckscript
+The font is licensed under the SIL Open Font License 1.1 in src/OFL.txt.
+It loads privately from this EXE. No font installation or network is needed.
+The ready-to-build font file is included. The optional src/subset.py
+documents how to regenerate it with Python and fontTools.
+
+Verification
+------------
+Built with Zig 0.13.0 for x86_64-windows-gnu. Checks under Wine 10 included
+both layouts, Shift+Enter, repeated Backspace, focus changes, quick double
+stress marks, hiding with Shift active, tray controls, shortcuts, tabs,
+opacity, lock menus, profile migration, theme selection and dragging. The test environment uses
+substitute system fonts. Native Windows 10/11, DWM rounding, mixed-DPI
+monitors, Explorer tray integration and actual sign-in remain unverified.
