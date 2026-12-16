@@ -66,6 +66,11 @@ Typing
 Focus a text field in another application, then click a key. The keyboard
 remains on top. Caps toggles case for this session. Пробел means Space.
 
+* Press a letter to type it immediately. Holding it or dragging across
+  other keys does not add more letters. Only Backspace repeats.
+* Enable Play key sounds in Settings > Keyboard for a short typing click,
+  a lower Backspace sound, and a quieter tick during repeated deletion.
+  Sounds are off by default. The EXE generates them locally.
 * Click either Shift key, then Enter, to send Shift+Enter. In apps that
   use this shortcut for a new line, this lets you continue a message.
   Each app decides how to handle the shortcut. Shift clears after Enter
@@ -83,8 +88,8 @@ remains on top. Caps toggles case for this session. Пробел means Space.
 Release physical modifier keys before clicking. Windows can prevent ordinary
 applications from sending input to elevated windows and secure desktops.
 Some games and custom text fields ignore Unicode input. Settings and popup
-menus temporarily take focus. The typing keys use SendInput and leave the
-clipboard alone.
+menus temporarily take focus. Typing leaves the clipboard alone. Repeated
+Backspace in standard Edit controls targets the original control directly.
 
 General and controls
 --------------------

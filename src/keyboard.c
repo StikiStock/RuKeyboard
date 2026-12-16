@@ -1,6 +1,7 @@
 // UTF-8. All coordinates in the client area are physical pixels.
 #include <windows.h>
 #include <windowsx.h>
+#include <mmsystem.h>
 #include <dwmapi.h>
 #include <math.h>
 #include <commctrl.h>
@@ -37,7 +38,7 @@ static int iconSize, headerVariant;
 enum { MIN_OPACITY = 20, LIGHT_ICON = 2, DARK_ICON = 3 };
 typedef struct {
     int opacity, zoom, hints;
-    BOOL opaqueHover, lockMove, lockSize, snap;
+    BOOL opaqueHover, lockMove, lockSize, snap, sounds;
 } Options;
 static Options options, previousOptions;
 static UINT dpi = 96;
@@ -338,7 +339,7 @@ static void choices(HWND h, int id, LPCWSTR name) {
 
 static void showTab(HWND h, int current) {
     static const int ids[][15] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
-                                  {213, 212, 222, 223, 224, 225},
+                                  {213, 212, 222, 223, 224, 233, 225},
                                   {226, 201, 202, 205, 211, 203, 227, 228, 229, 230}};
     for (int page = 0; page < 3; page++)
         for (int i = 0; ids[page][i]; i++)
@@ -394,6 +395,7 @@ static void updatePercent(HWND h) {
     SetDlgItemTextW(h, 219, str);
 }
 static void syncOptions(HWND h) {
+    CheckDlgButton(h, 233, options.sounds);
     CheckDlgButton(h, 221, options.opaqueHover);
     CheckDlgButton(h, 227, options.lockMove);
     CheckDlgButton(h, 228, options.lockSize);
@@ -435,7 +437,7 @@ static void restoreDefaults(HWND h) {
                     L"Save to keep the changes.",
                     TITLE, MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
         return;
-    options = (Options){100, 3, 0, FALSE, FALSE, FALSE, FALSE};
+    options = (Options){100, 3, 0, FALSE, FALSE, FALSE, FALSE, FALSE};
     corners = 2;
     theme = face = 0;
     bold = phonetic = FALSE;
@@ -449,6 +451,7 @@ static void preview(HWND h) {
     int choice = (int)SendDlgItemMessageW(h, 214, CB_GETCURSEL, 0, 0);
     options.zoom = limit((int)SendDlgItemMessageW(h, 217, CB_GETCURSEL, 0, 0), 0, 7);
     options.hints = limit((int)SendDlgItemMessageW(h, 223, CB_GETCURSEL, 0, 0), 0, 2);
+    options.sounds = IsDlgButtonChecked(h, 233) == BST_CHECKED;
     options.opaqueHover = IsDlgButtonChecked(h, 221) == BST_CHECKED;
     options.snap = IsDlgButtonChecked(h, 229) == BST_CHECKED;
     options.lockMove = IsDlgButtonChecked(h, 227) == BST_CHECKED;
@@ -556,6 +559,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             resetPosition();
             positionDialog(h);
             return TRUE;
+        case 233:
         case 221:
         case 227:
         case 228:
@@ -623,7 +627,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             preview(h);
             hideOnClose = IsDlgButtonChecked(h, 211) == BST_CHECKED;
             updateTips(mainWin);
-            if (!writeInt(L"Opacity", options.opacity) ||
+            if (!writeInt(L"Opacity", options.opacity) || !writeInt(L"Sounds", options.sounds) ||
                 !writeInt(L"Hover", options.opaqueHover) ||
                 !writeInt(L"LetterSize", options.zoom) || !writeInt(L"Hints", options.hints) ||
                 !writeInt(L"Snap", options.snap) || !writeInt(L"LockMove", options.lockMove) ||
@@ -770,6 +774,91 @@ static void menu(void) {
         DestroyWindow(mainWin);
 }
 
+// Short mechanical clicks synthesized once, without files or a background audio loop.
+enum {
+    TYPE_CLICK,
+    DELETE_CLICK,
+    REPEAT_CLICK,
+    CLICK_COUNT,
+    RATE = 24000,
+    FRAMES = 720,
+    AUDIO_IDLE = 4
+};
+static HWAVEOUT output;
+static WAVEHDR sounds[CLICK_COUNT];
+static short samples[CLICK_COUNT][FRAMES];
+static void synthesizeClicks(void) {
+    unsigned seed = 8735;
+    for (int id = 0; id < CLICK_COUNT; id++) {
+        double pitch = id == TYPE_CLICK ? 1.0 : id == DELETE_CLICK ? .65 : .77;
+        double level = id == REPEAT_CLICK ? 4400 : 9200;
+        for (int i = 0; i < FRAMES; i++) {
+            double t = (double)i / RATE;
+            double v = 0;
+            // A switch transient followed by the softer keycap impact.
+            for (int j = 0; j < 2; j++) {
+                double dt = t - (j ? .0048 : 0);
+                if (dt < 0)
+                    continue;
+                double phase = 6.28318530718 * dt * pitch * (j ? .72 : 1);
+                seed = 1664525u * seed + 1013904223u;
+                double noise = (seed >> 16) / 32768.0 - 1;
+                double body =
+                    .54 * sin(805 * phase) + .28 * sin(1441 * phase) + .18 * sin(2567 * phase);
+                v += (j ? .52 : 1) * (1 - exp(-dt * 12500)) *
+                     (body * exp(-dt * 260) + .82 * noise * exp(-dt * 970));
+            }
+            samples[id][i] = (short)(v * level);
+        }
+    }
+}
+static void closeAudio(HWND h) {
+    KillTimer(h, AUDIO_IDLE);
+    if (!output)
+        return;
+    waveOutReset(output);
+    for (int i = 0; i < CLICK_COUNT; i++)
+        if (sounds[i].dwFlags & WHDR_PREPARED)
+            waveOutUnprepareHeader(output, &sounds[i], sizeof(WAVEHDR));
+    waveOutClose(output);
+    output = NULL;
+}
+static void clickSound(int id) {
+    if (!options.sounds)
+        return;
+    static BOOL ready;
+    static DWORD retryAt;
+    if (!output) {
+        if (retryAt && (LONG)(GetTickCount() - retryAt) < 0)
+            return;
+        if (!ready) {
+            synthesizeClicks();
+            ready = TRUE;
+        }
+        WAVEFORMATEX fmt = {WAVE_FORMAT_PCM, 1, RATE, RATE * 2, 2, 16, 0};
+        if (waveOutOpen(&output, WAVE_MAPPER, &fmt, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
+            output = NULL;
+            retryAt = GetTickCount() + 3000;
+            return;
+        }
+        retryAt = 0;
+        for (int i = 0; i < CLICK_COUNT; i++) {
+            sounds[i] =
+                (WAVEHDR){.lpData = (LPSTR)samples[i], .dwBufferLength = sizeof(samples[i])};
+            if (waveOutPrepareHeader(output, &sounds[i], sizeof(WAVEHDR))) {
+                closeAudio(mainWin);
+                return;
+            }
+        }
+    }
+    // Never queue a backlog if the audio driver cannot keep up.
+    if (!(sounds[id].dwFlags & WHDR_INQUEUE) &&
+        waveOutWrite(output, &sounds[id], sizeof(WAVEHDR))) {
+        closeAudio(mainWin);
+        return;
+    }
+    SetTimer(mainWin, AUDIO_IDLE, 4500, NULL);
+}
 // Keep each chord in one SendInput batch. Release only modifiers we pressed.
 static BOOL sendKey(WORD vk, WORD unicode, BOOL withShift) {
     INPUT events[4] = {0};
@@ -791,8 +880,11 @@ static BOOL sendKey(WORD vk, WORD unicode, BOOL withShift) {
     }
     UINT n = wrap ? 4 : 2;
     UINT sent = SendInput(n, events, sizeof(INPUT));
-    if (sent == n)
+    if (sent == n) {
+        if (vk != VK_BACK)
+            clickSound(TYPE_CLICK);
         return TRUE;
+    }
     if (sent) {
         // If only Shift went through, skip Enter and just release Shift.
         UINT first = (wrap && sent == 1) ? 3 : sent;
@@ -834,11 +926,13 @@ static DWORD lastAccentTime;
 static HWND accentFocus;
 static void press(Key k) {
     if (k.action == CAPS) {
+        clickSound(TYPE_CLICK);
         caps = !caps;
         shift = FALSE;
         return;
     }
     if (k.action == SHIFT) {
+        clickSound(TYPE_CLICK);
         shift = !shift;
         return;
     }
@@ -1352,7 +1446,10 @@ static void startBackspace(HWND h) {
     if ((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU)) & 0x8000)
         return;
     accentFocus = NULL;
-    if (!sendKey(VK_BACK, 0, FALSE) || !focused)
+    if (!sendKey(VK_BACK, 0, FALSE))
+        return;
+    clickSound(DELETE_CLICK);
+    if (!focused)
         return;
     repeatTarget = target;
     repeatFocus = focused;
@@ -1378,10 +1475,17 @@ static void repeatBackspace(HWND h) {
         stopBackspace(h);
         return;
     }
-    if (!sendKey(VK_BACK, 0, FALSE)) {
+    // SendInput can be routed to a newly focused edit box while an event is queued.
+    // Standard Edit controls handle a backspace character addressed to the original HWND.
+    WCHAR cls[32];
+    BOOL nativeEdit = GetClassNameW(repeatFocus, cls, ARRAYSIZE(cls)) && !lstrcmpiW(cls, L"Edit");
+    BOOL sent = nativeEdit ? PostMessageW(repeatFocus, WM_CHAR, L'\b', 1 | (0x0e << 16))
+                           : sendKey(VK_BACK, 0, FALSE);
+    if (!sent) {
         stopBackspace(h);
         return;
     }
+    clickSound(REPEAT_CLICK);
     if (initialDelay) {
         initialDelay = FALSE;
         if (!SetTimer(h, REPEAT_TIMER, repeatPeriod, NULL))
@@ -1579,9 +1683,20 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         clickWindow = GetForegroundWindow();
         clickFocus = focusedControl();
-        if (down >= 0 && keys[down].action == BACK)
-            startBackspace(h);
-        else if (down < 0 || keys[down].action == THEME || keys[down].action == SETTINGS) {
+        // A typing key fires exactly once on contact. Only Backspace repeats.
+        if (down >= 0 && keys[down].action < THEME) {
+            BOOL wasCaps = caps, wasShift = shift;
+            if (keys[down].action == BACK)
+                startBackspace(h);
+            else
+                press(keys[down]);
+            if (wasCaps != caps || wasShift != shift) {
+                RECT r;
+                GetClientRect(h, &r);
+                layout(r.right, r.bottom);
+                InvalidateRect(h, NULL, FALSE);
+            }
+        } else if (down < 0 || keys[down].action == THEME || keys[down].action == SETTINGS) {
             if (!edge)
                 edge = down < 0 ? MOVE_WINDOW : HEADER_PENDING;
             GetWindowRect(h, &start);
@@ -1597,20 +1712,11 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             drag(h, &p);
             return 0;
         }
-        BOOL wasCaps = caps, wasShift = shift;
         int i = down;
         down = -1;
-        if (i >= 0 && i == hit(p))
-            press(keys[i]);
-        if (!IsWindow(h))
-            return 0;
         redrawKey(h, i);
-        if (wasCaps != caps || wasShift != shift) {
-            RECT r;
-            GetClientRect(h, &r);
-            layout(r.right, r.bottom);
-            InvalidateRect(h, NULL, FALSE);
-        }
+        if (i >= 0 && keys[i].action >= THEME && i == hit(p))
+            press(keys[i]);
         return 0;
     }
     case WM_RBUTTONUP:
@@ -1622,6 +1728,8 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_TIMER:
         if (wp == 1)
             addTray();
+        else if (wp == AUDIO_IDLE)
+            closeAudio(h);
         else if (wp == REPEAT_TIMER)
             repeatBackspace(h);
         else if (wp == 2 && edge)
@@ -1650,6 +1758,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(h);
         return 0;
     case WM_DESTROY:
+        closeAudio(h);
         stopBackspace(h);
         releaseFonts();
         if (headerIcon)
@@ -1709,7 +1818,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
                         !!readInt(L"Hover", 0),
                         !!readInt(L"LockMove", 0),
                         !!readInt(L"LockSize", 0),
-                        !!readInt(L"Snap", 0)};
+                        !!readInt(L"Snap", 0),
+                        !!readInt(L"Sounds", 0)};
     theme = limit(readInt(L"Theme", 0), 0, SYSTEM_THEME);
     int savedFont = readInt(L"Font", 0);
     for (int i = 0; i < ARRAYSIZE(fontIds); i++)

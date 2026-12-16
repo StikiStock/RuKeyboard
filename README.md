@@ -5,7 +5,7 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 139.5 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 148.5 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
   <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -16,7 +16,7 @@
 ## Try it in ten seconds
 
 1. Download **RuKeyboard-windows-x64.zip** from [Releases](https://github.com/StikiStock/RuKeyboard/releases/latest), extract it, and run **RuKeyboard.exe**.
-2. Click a text field in your browser, chat app, or editor. Click letters on RuKeyboard. Your cursor stays in the text field.
+2. Click a text field in your browser, chat app, or editor. Press letters on RuKeyboard. Each letter appears immediately, even if you drag off the key. Your cursor stays in the text field.
 3. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> to hide the keyboard. Press it again to bring it back. The top bar shows your active shortcut beside the logo.
 
 Try typing **молоко** and clicking **Ударение** after the last vowel. You’ll get **молоко́**. The stress mark is a combining acute accent, so its placement depends on the destination font.
@@ -37,6 +37,7 @@ The handwritten font changes the key labels. Your text keeps the font of the app
 | --- | --- |
 | Capitalize one letter or several | **Shift** for one letter, **Caps** for several |
 | Start a new line in a chat | **Shift**, then **Enter** in apps that support Shift+Enter |
+| Turn on typing and Backspace sounds | **Settings → Keyboard → Play key sounds** (off by default) |
 | Delete several characters | Hold **Backspace**. Move off the key to stop |
 | Move or resize | Drag the top bar, an edge, or a corner |
 | Keep the keyboard in place | Right-click the top bar and select **Lock position** or **Lock size** |

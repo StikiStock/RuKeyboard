@@ -29,7 +29,8 @@ BEGIN
  LTEXT "Latin key hints",222,14,68,207,10
  COMBOBOX 223,14,80,211,80,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
  LTEXT "Hints appear when the keys have enough room.",224,14,100,211,19
- LTEXT "Use Shift then Enter for a new line in supported apps. Hold Backspace to keep deleting.",225,14,129,211,36
+ AUTOCHECKBOX "Play key sounds",233,14,117,211,12
+ LTEXT "Use Shift then Enter for a new line in supported apps. Hold Backspace to keep deleting.",225,14,136,211,30
  LTEXT "Show or hide keyboard",226,14,32,210,10
  PUSHBUTTON "",201,14,45,158,15,BS_NOTIFY
  PUSHBUTTON "Default",202,178,45,47,15
@@ -47,8 +48,8 @@ BEGIN
 END
 
 1 VERSIONINFO
- FILEVERSION 1,1,0,0
- PRODUCTVERSION 1,1,0,0
+ FILEVERSION 1,2,0,0
+ PRODUCTVERSION 1,2,0,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -57,11 +58,11 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "FileDescription", "RuKeyboard"
-   VALUE "FileVersion", "1.1.0.0"
+   VALUE "FileVersion", "1.2.0.0"
    VALUE "InternalName", "RuKeyboard"
    VALUE "OriginalFilename", "RuKeyboard.exe"
    VALUE "ProductName", "RuKeyboard"
-   VALUE "ProductVersion", "1.1.0.0"
+   VALUE "ProductVersion", "1.2.0.0"
   END
  END
  BLOCK "VarFileInfo"
