@@ -4,6 +4,40 @@ This branch builds an experimental Windows x64 application. The stable release a
 its profile are separate. The original [keyboard guide](Guide.txt) still describes
 keyboard controls. Use the build instructions and filenames below for this branch.
 
+## Optional Silero voices
+
+1. Close the keyboard. Extract both ZIPs into one short local path. Check that
+   `Silero\python.exe` and `Silero\v4_ru.pt` sit one folder below
+   `RuKeyboard-Experimental.exe`. No system Python or GPU is required.
+2. Open **Settings → Speech → Refresh**, select **Silero - Xenia** and press
+   **Test**. Allow several seconds for each new request. Test again to cancel
+   while busy. Other voices include Aidar, Baya, Kseniya and Eugene.
+3. Enable **RuSpeak**, then **Save**. Select Russian text and press **Ctrl+Alt+S**.
+   Automatic still uses Windows SAPI. To uninstall, select Automatic, save,
+   close the app and remove the Silero folder.
+
+The optional Windows x64 download is about 155 MiB. Allow 500 MiB for extraction.
+If inference fails, check the folder layout and install Microsoft's
+[Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+The model loads on the CPU for each request. Repeats reuse the generated audio.
+Rate also changes pitch. Try short Russian sentences first. Long passages are
+split into phrases and synthesis is limited to 180 seconds and 32 MiB of PCM.
+Check numbers, stress and mixed-language text by ear. Unsupported text may
+be skipped. The pack is executable software, so use a trusted source.
+
+The [Silero Team's v4_ru](https://github.com/snakers4/silero-models) model is
+licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+for noncommercial use. See Silero/NOTICE.txt and Silero/Silero-LICENSE.txt.
+The C keyboard runs independently of the pack. Only selecting a Silero voice
+launches the bundled Python and CPU PyTorch helper. Text and audio pass through
+an anonymous memory mapping. No speech service or online model download is
+used during playback.
+
+To build the pack separately, run `python voice/build.py cache` from the
+repository root with Python 3.11+. This fetches hash-pinned dependencies and
+writes `Silero-RU-x64.zip`. For an inference test, extract that ZIP inside
+`tests` before running `tests\check.cmd`. Without it the test checks missing-pack handling.
+
 ## Try it
 
 1. Close the stable keyboard to free Ctrl+Alt+K and Ctrl+Alt+R. Use Zig 0.13.0.
@@ -23,7 +57,7 @@ keyboard controls. Use the build instructions and filenames below for this branc
    **Enter Russian text…**. Type with the on-screen keyboard or paste text
    yourself. This dialog takes focus. It also works when UI Automation fails.
 4. In Settings → Speech choose **Refresh** to list installed Russian desktop
-   SAPI voices. Test a voice, enable **RuSpeak**, then Save. Select a phrase
+   SAPI voices and any optional Silero voices. Test a voice, enable **RuSpeak**, then Save. Select a phrase
    and press **Ctrl+Alt+S**. Press again to cancel. Both global shortcuts work
    with the keyboard hidden. Use Ctrl or Alt in custom learning shortcuts.
 5. Drag the RuSpeak label to move the playback controls. The status shows
@@ -96,8 +130,8 @@ in-flight worker buffers. A timed-out UI Automation call can keep a worker busy
 until its provider returns. Late results are discarded. Restart the experimental
 app if a provider remains stuck. Windows can restrict elevated apps, browsers
 and custom editors. Use a trusted local dictionary and trusted offline voices.
-Speech goes to the installed SAPI engine as plain text. Third-party voice engines
-run their own code. No cloud API or bundled speech model is used.
+Desktop voices receive plain text through SAPI. Third-party voice engines
+run their own code. The base keyboard includes no speech model or cloud API.
 
 Windows Settings → Time & language → Speech or Language options can install
 Russian speech support. Some Windows voices are visible only to modern speech
