@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>RuKeyboard · Browser selection test</title>
+<style>
+body { max-width: 39em; margin: 8vh auto; padding: 1em; font: 18px/1.6 "Segoe UI", sans-serif; color: #233346 }
+[lang=ru] { font-size: 1.4em; color: #1556a2 }
+</style>
+<h1>Browser selection test</h1>
+<p>Enable RuHover and RuSpeak in Settings. Double-click one word below, leave the pointer over it and press <strong>Ctrl+Alt+D</strong>. Try each word separately.</p>
+<p lang="ru">друзьями &nbsp; замок &nbsp; детьми &nbsp; шёл</p>
+<p>Expect an entry for друг, two readings of замок, ребёнок and идти respectively.</p>
+<p>Select this entire sentence and press <strong>Ctrl+Alt+S</strong> with a Russian SAPI voice installed.</p>
+<p lang="ru">Я гуляю с друзьями.</p>
+<p>Compare with this editable field. Select its word and use the same lookup shortcut.</p>
+<input lang="ru" aria-label="Russian word" value="книгами">
+<p>This local page has no scripts or network resources. If lookup fails, note your browser, which test failed and the exact message.</p>
+</html>

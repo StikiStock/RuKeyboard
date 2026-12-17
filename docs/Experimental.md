@@ -45,6 +45,23 @@ Screenshots use Wine 10 with a substitute system font. Use Play for the displaye
 inflection, Lemma for the headword, or Play beside the example. Dictionary
 pronunciation can be turned off separately from the global speech shortcut.
 
+## Testing website selections
+
+Open [the local browser fixture](../tests/browser.html) in a browser from disk.
+For a first test, leave the pointer over a highlighted word while pressing the shortcut.
+The reader checks the focused element and its ancestors up to the nearest
+document. If a browser focuses a hosting pane without a text provider, it can also
+check the element at the pointer inside the same foreground window. That path
+must pass through a document and back to the original focused container.
+The reader retries a missing provider or empty range once after 120 ms.
+
+A provider can omit password metadata on structural nodes such as document,
+link and static text. The reader accepts an explicit UI Automation NotSupported
+result for these types. Password flags, failed privacy queries and unknown
+password state on edit controls still block reading. The enclosing element of
+the selected range is checked before requesting text. The app does not simulate
+Copy or read the clipboard. If a site does not expose a range, use manual entry.
+
 ## Isolation and privacy
 
 Both features start disabled. Settings live beside the EXE in
@@ -80,7 +97,7 @@ are passed through. Engines may ignore them or read both homographs alike.
 
 ## Verification
 
-Run `tests\check.cmd` from the repository root. It tests the starter and,
+Run `tests\check.cmd` from the repository root. It exercises simulated UI Automation providers, the starter and,
 if present at `src\RuKeyboard.dict`, the larger dictionary. For Linux cross-builds
 use the two Zig commands in src/build.cmd without the cmd error handler.
 Run the resulting x64 binaries with Wine. Development used Debian, Zig 0.13.0,
@@ -95,6 +112,8 @@ font during manual Cyrillic input. The rerun with DejaVu Sans succeeded.
 | Linux process RSS | 25,268 KiB | 25,636 KiB | 25,628 KiB |
 | Idle CPU, single 5 s sample | 0.6% | 0.6% | 0.4% |
 | Process threads | 1 | 1 | 1 |
+
+The table describes the initial prototype at b043f7a. The browser update builds to 188,416 bytes. The simulated provider tests passed under Wine. Native browser selection remains unverified.
 
 A warm Wine server was running. Timing used a monotonic clock and X11 window
 polling. RSS and CPU are Linux process samples excluding separate Wine services.
