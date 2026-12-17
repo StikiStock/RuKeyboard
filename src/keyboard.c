@@ -1308,11 +1308,12 @@ static int symbolSize(void) { return limit(header / 2, 16, 28); }
 static void drawSymbol(HDC dc, RECT r, COLORREF bg, COLORREF ink, int action) {
     int d = action == BACK ? limit(min(unit, row) / 2, 17, 48) : symbolSize();
     typedef struct {
-        DWORD pixels[48 * 48];
+        DWORD *pixels;
         int size;
         COLORREF ink, bg;
     } IconCache;
-    static IconCache caches[4];
+    static DWORD toolbar[3][28 * 28], backspace[48 * 48];
+    static IconCache caches[] = {{toolbar[0]}, {toolbar[1]}, {toolbar[2]}, {backspace}};
     IconCache *cache = &caches[action == BACK ? 3 : action == PHYSICAL ? 2 : action == THEME];
     DWORD *pixels = cache->pixels;
     if (cache->size != d || cache->ink != ink || cache->bg != bg) {
@@ -1475,7 +1476,7 @@ static void updateTips(HWND h) {
     lstrcatW(modeTip, physicalHook
         ? L"Return to normal typing."
         : L"Type Russian with your physical keyboard.\r\n"
-          L"Uses US QWERTY positions regardless of Windows input language.");
+          L"US QWERTY positions work with any Windows layout.");
     for (int i = 0; i < count; i++) {
         LPWSTR text = NULL;
         switch (keys[i].action) {
