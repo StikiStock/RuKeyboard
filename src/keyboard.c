@@ -300,7 +300,11 @@ static void checkSystemTheme(void) {
 static const Palette *palette(void) { return &themes[theme == SYSTEM_THEME ? systemTheme : theme]; }
 static const int scales[] = {70, 80, 90, 100, 110, 120, 130, 140};
 
-static BOOL bold, previousBold, phonetic, previousPhonetic;
+#include "layout.h"
+static BOOL bold, previousBold;
+static HWND editor;
+static void editLayout(HWND h);
+static void toggle(void);
 static RECT shortcutBadge;
 static int modeLeft;
 static WCHAR shortcutLabel[110];
@@ -369,7 +373,7 @@ static void choices(HWND h, int id, LPCWSTR name) {
 
 static void showTab(HWND h, int current) {
     static const int ids[][15] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
-                                  {213, 212, 222, 223, 224, 233, 225, 234, 235},
+                                  {213, 212, 238, 222, 223, 224, 233, 225, 234, 235},
                                   {226, 201, 202, 205, 203, 227, 228, 229, 230, 236, 237}};
     for (int page = 0; page < 3; page++)
         for (int i = 0; ids[page][i]; i++)
@@ -424,6 +428,10 @@ static void updatePercent(HWND h) {
     wsprintfW(str, L"%d%%", options.opacity);
     SetDlgItemTextW(h, 219, str);
 }
+static void syncLayout(HWND h) {
+    SendDlgItemMessageW(h, 212, CB_SETCURSEL, mapping.selected, 0);
+    SetDlgItemTextW(h, 238, mapping.hasCustom ? L"Edit custom…" : L"Customize…");
+}
 static void syncOptions(HWND h) {
     CheckDlgButton(h, 233, options.sounds);
     CheckDlgButton(h, 221, options.opaqueHover);
@@ -436,7 +444,7 @@ static void syncOptions(HWND h) {
     SendDlgItemMessageW(h, 206, CB_SETCURSEL, theme, 0);
     SendDlgItemMessageW(h, 207, CB_SETCURSEL, face, 0);
     SendDlgItemMessageW(h, 214, CB_SETCURSEL, nativeCorners ? corners : 0, 0);
-    SendDlgItemMessageW(h, 212, CB_SETCURSEL, phonetic, 0);
+    syncLayout(h);
     CheckDlgButton(h, 210, bold);
     updatePercent(h);
 }
@@ -451,7 +459,7 @@ static void initExtras(HWND h) {
         choices(h, 217, str);
     }
     choices(h, 223, L"Phonetic layout only");
-    choices(h, 223, L"Both layouts");
+    choices(h, 223, L"All layouts");
     choices(h, 223, L"Off");
     if (!nativeCorners) {
         SetDlgItemTextW(h, 215, L"Corners (Windows 11)");
@@ -470,7 +478,8 @@ static void restoreDefaults(HWND h) {
     options = (Options){100, 3, 0, FALSE, FALSE, FALSE, FALSE, FALSE};
     corners = 2;
     theme = face = 0;
-    bold = phonetic = FALSE;
+    bold = FALSE;
+    mapping.selected = STANDARD;
     SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, MODE_DEFAULT, 0);
     showKey(h, DEFAULT_KEY);
     CheckDlgButton(h, 203, BST_UNCHECKED);
@@ -488,7 +497,14 @@ static void preview(HWND h) {
     options.lockSize = IsDlgButtonChecked(h, 228) == BST_CHECKED;
     if (nativeCorners && choice >= 0 && choice <= 2)
         corners = choice;
-    phonetic = SendDlgItemMessageW(h, 212, CB_GETCURSEL, 0, 0) == 1;
+    int selection = (int)SendDlgItemMessageW(h, 212, CB_GETCURSEL, 0, 0);
+    if (selection == CUSTOM && !mapping.hasCustom) {
+        syncLayout(h);
+        editLayout(h);
+        return;
+    }
+    if ((unsigned)selection <= CUSTOM)
+        mapping.selected = selection;
     bold = IsDlgButtonChecked(h, 210) == BST_CHECKED;
     int a = (int)SendDlgItemMessageW(h, 206, CB_GETCURSEL, 0, 0);
     int b = (int)SendDlgItemMessageW(h, 207, CB_GETCURSEL, 0, 0);
@@ -519,7 +535,7 @@ static void finishSettings(HWND h, BOOL save) {
         theme = previousTheme;
         face = previousFace;
         bold = previousBold;
-        phonetic = previousPhonetic;
+        mapping = savedMapping;
         refreshLayout();
     }
     BOOL restore = GetForegroundWindow() == h;
@@ -544,10 +560,11 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         previousTheme = theme;
         previousFace = face;
         previousBold = bold;
-        previousPhonetic = phonetic;
+        savedMapping = mapping;
         choices(h, 212, L"Standard (ЙЦУКЕН)");
         choices(h, 212, L"Phonetic (QWERTY)");
-        SendDlgItemMessageW(h, 212, CB_SETCURSEL, phonetic, 0);
+        choices(h, 212, L"Custom");
+        syncLayout(h);
         positionDialog(h);
         CheckDlgButton(h, 210, bold ? BST_CHECKED : BST_UNCHECKED);
         for (int i = 0; i < ARRAYSIZE(themes); i++)
@@ -586,6 +603,9 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case 238:
+            editLayout(h);
+            return TRUE;
         case 237:
             if ((INT_PTR)ShellExecuteW(h, L"open",
                     L"https://github.com/StikiStock/RuKeyboard/releases/latest",
@@ -633,6 +653,10 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             showKey(h, DEFAULT_KEY);
             return TRUE;
         case IDOK: {
+            if (damagedLayout && customChanged() &&
+                MessageBoxW(h, L"Replace the unreadable custom layout in the settings file?",
+                            TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
+                return TRUE;
             WORD k = candidate;
             if (k != shortcut && k != DEFAULT_KEY) {
                 BOOL typing = !(HIBYTE(k) & (WINFLAG | HOTKEYF_CONTROL | HOTKEYF_ALT));
@@ -697,7 +721,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 !writeInt(L"LockSize", options.lockSize) || !writeInt(L"Shortcut", k) ||
                 !writeInt(L"ModeKey", modeKey) || !writeInt(L"Theme", theme) ||
                 !writeInt(L"Font", fontIds[face]) || !writeInt(L"Bold", bold) ||
-                !writeInt(L"Corners", corners) || !writeInt(L"Phonetic", phonetic))
+                !writeInt(L"Corners", corners) || !saveLayout())
                 warn(h, L"Unable to save settings. Move the program to a writable folder.");
             finishSettings(h, TRUE);
             return TRUE;
@@ -720,6 +744,12 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 // A modeless owned window keeps the keyboard available for dragging and resizing.
 static void settings(void) {
+    if (editor) {
+        if (parked)
+            toggle();
+        SetForegroundWindow(editor);
+        return;
+    }
     if (parked) {
         place();
         ShowWindow(mainWin, SW_SHOWNOACTIVATE);
@@ -739,13 +769,6 @@ static void settings(void) {
     ShowWindow(dialog, SW_SHOW);
     SetForegroundWindow(dialog);
 }
-// QWERTY positions, independent of the foreground application's Windows layout.
-static const WCHAR *rows[2][3] = {{L"ёйцукенгшщзхъ", L"фывапролджэ", L"ячсмитьбю"},
-                                  {L"ёявертыуиопшщ", L"асдфгчйклъэ", L"зхцжбнмью"}};
-static const WCHAR *hints[3] = {L"`QWERTYUIOP[]", L"ASDFGHJKL;'", L"ZXCVBNM,."};
-static const BYTE scans[3][14] = {{41, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27},
-                                  {30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40},
-                                  {44, 45, 46, 47, 48, 49, 50, 51, 52}};
 static HHOOK physicalHook;
 static BOOL physicalWanted, hardwareShift, hardwareCaps, backHeld;
 static DWORD lastAccentTime;
@@ -814,7 +837,7 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
         for (int c = 0; scans[r][c]; c++) {
             if (scans[r][c] != scan)
                 continue;
-            WCHAR letter[2] = {rows[phonetic][r][c], 0};
+            WCHAR letter[2] = {activeLayout()->letters[rowStart[r] + c], 0};
             if (upperCase())
                 CharUpperBuffW(letter, 1);
             INPUT pair[2] = {0};
@@ -857,6 +880,8 @@ static void setPhysical(BOOL on) {
     refreshLayout();
 }
 
+#include "editor.h"
+
 static void hideKeyboard(void) {
     KillTimer(mainWin, 2);
     edge = 0;
@@ -865,6 +890,8 @@ static void hideKeyboard(void) {
         recording = FALSE;
         showKey(dialog, candidate);
         parked = TRUE;
+        if (editor)
+            ShowWindow(editor, SW_HIDE);
         ShowWindow(dialog, SW_HIDE);
     }
     shift = FALSE;
@@ -883,6 +910,10 @@ static void toggle(void) {
             parked = FALSE;
             positionDialog(dialog);
             ShowWindow(dialog, SW_SHOWNOACTIVATE);
+            if (editor) {
+                ShowWindow(editor, SW_SHOW);
+                SetForegroundWindow(editor);
+            }
         }
     }
 }
@@ -1178,7 +1209,7 @@ static void layout(int w, int h) {
     add(end - b, 0, b, b, QUIT, L"×");
     int modeWidth = limit(header * 17 / 10, 58, 86);
     add(modeLeft, 0, modeWidth, b, PHYSICAL, L"");
-    LPCWSTR *lines = rows[phonetic];
+    LPCWSTR letters = activeLayout()->letters;
     for (int i = 0; i < 3; i++, y += row) {
         x = pad;
         if (i) {
@@ -1186,14 +1217,14 @@ static void layout(int w, int h) {
             add(x, y, a, row, i == 1 ? CAPS : SHIFT, i == 1 ? L"Caps" : L"Shift");
             x += a;
         }
-        for (LPCWSTR c = lines[i]; *c; c++) {
-            WCHAR s[2] = {*c, 0};
+        for (int c = 0; c < rowStart[i + 1] - rowStart[i]; c++) {
+            WCHAR s[2] = {letters[rowStart[i] + c], 0};
             if (upperCase())
                 CharUpperBuffW(s, 1);
             add(x, y, unit, row, LETTER, s);
-            keys[count - 1].scan = scans[i][c - lines[i]];
-            if (physicalHook || options.hints == 1 || (!options.hints && phonetic))
-                keys[count - 1].latin[0] = hints[i][c - lines[i]];
+            keys[count - 1].scan = scans[i][c];
+            if (physicalHook || options.hints == 1 || (!options.hints && mapping.selected == PHONETIC))
+                keys[count - 1].latin[0] = hints[i][c];
             x += unit;
         }
         if (i == 2) {
@@ -1846,7 +1877,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (msg == WM_SHOWWINDOW && h == mainWin) {
             if (!wp)
                 suspendPhysical();
-            else if (physicalWanted && !physicalHook)
+            else if (!editor && physicalWanted && !physicalHook)
                 setPhysical(TRUE);
         }
         stopBackspace(h);
@@ -2019,6 +2050,11 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             drag(h, NULL);
         return 0;
     case WM_HOTKEY:
+        if (editor) {
+            if (registered && wp == shortcut)
+                toggle();
+            return 0;
+        }
         if (modeId && wp == modeId) {
             if (dialog && recording) {
                 showKey(dialog, modeKey);
@@ -2131,7 +2167,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
         if (savedFont == fontIds[i])
             face = i;
     bold = readInt(L"Bold", 0) != 0;
-    phonetic = readInt(L"Phonetic", 0) != 0;
+    loadLayout();
+    if (damagedLayout)
+        warn(NULL, L"Could not read the custom layout. The saved letters were left untouched.");
     loadScript();
     WNDCLASSW wc = {0};
     wc.hInstance = inst;
