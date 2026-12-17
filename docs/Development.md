@@ -79,3 +79,31 @@ If approved later, use one user-initiated worker with WinHTTP automatic proxy, d
 The public repository is eligible for free project Pages subject to account policies. Keep static files in website/ with relative paths. After design approval deploy just that directory from approved main changes via the official Pages Actions workflow with Pages write and OIDC permissions scoped to deployment. Avoid publishing the existing docs directory or mixing build products into main. A gh-pages branch is feasible but adds synchronization work. A custom domain can be verified and configured separately later. No workflow or deployment change now.
 
 Use real stable captures for the theme switcher. A typing simulator would duplicate layout and modifier logic and could mislead visitors about cross-app input. Start with screenshots and short practice examples. Link to the stable release page so asset renames and release sizes require no edits.
+
+## Development build verification
+
+Zig 0.13.0 on Linux, using the resource compiler and Windows x64 flags from build.cmd. Windows batch execution itself was not tested. The downloaded 1.3.1 EXE matched its published SHA-256. Comparing the rebuild with that EXE showed only three differing bytes within the PE COFF timestamp. The rebuilt image was 158,208 bytes. Development builds measured 157,696 bytes (154 KiB normal) and 156,672 bytes (153 KiB test). No new imported networking library, hooks or persistent timers. Test config and startup names are separate. Global hotkeys remain system-wide, so exit stable before testing.
+
+### Visual comparison at 96 DPI
+
+Before, with the original shortcut-adjacent mode button
+
+![Stable keyboard](review/before.png)
+
+After, with the measured midpoint and sampled Backspace
+
+![Development keyboard](images/light.png)
+
+The button center moved from x=189 to x=296 on this 676×240 render. The shortcut ends at 138 and the theme hit area begins at 455. The 420×164 capture uses a four-modifier shortcut and the Windows theme. [Minimum](review/minimum.png) · [1920×1080](review/large.png) · [144 DPI](review/dpi.png) · [General](review/general.png) · [Custom shortcut](review/customtip.png) · [Cleared shortcut](review/disabledtip.png) · [Active mode](review/on.png)
+
+### Automated checks on Wine 10
+
+- Xvfb pointer and keyboard events went to a separate Win32 WM_CHAR receiver. Its row strings matched all 33 expected letters including ё and Ё for two presets, mouse and physical paths, and lower and upper case (264 positions). Uppercase used virtual Caps or physical Shift. Shift+Enter delivered carriage return with Shift held. Double stress gave one U+0301. A mapped letter between accents allowed both. Ctrl+A passed through. Held Backspace generated repeated deletion.
+- Tested dash hide, hotkey restore, second-launch reveal, X with an old close preference still present, clean process exit and preservation of an unrelated INI sentinel. Sent the tray callback directly to check toggling. A Win32 harness toggled Lock position, canceled, reopened, then saved and verified the INI. No obsolete checkbox remained. Inspected disabled, customized and active tooltips. Wine retained stale tooltip text when duplicate tools were added, so the app now checks for an existing tool before updating.
+- Captured both presets, physical feedback, handwriting, all six colors across baseline and development, Windows theme selection, minimum and full virtual screen, plus 150% scaling in a separate Wine prefix. This is a single virtual monitor with substitute fonts. The full-screen capture is not an absolute size limit.
+- In one warm Wine run, polling for the visible window took 0.188–0.402 seconds across ten starts. A five-second idle sample of the test process accrued two 10 ms CPU ticks and showed 25,140 KiB RSS. These include Wine overhead and exclude helper processes. They are not native resource predictions or evidence of a speedup.
+- Chromium checked the static preview under /RuKeyboard/ at 320, 375, 768 and 1280 CSS pixels across light and dark preferences. All images decoded, all six theme choices switched, FAQ opened and no horizontal overflow was detected.
+
+### Still open
+
+Test native Windows 10 and 11 before merging. Prioritize Explorer tray clicks/restart, sign-in and shutdown, modifier release transitions, AltGr, mixed-DPI dragging, size/position locks and snapping, keyboard-only navigation, registered shortcut collisions, read-only and old-profile migration, DWM corners, stress and repeated deletion across focus changes, opacity and system color changes, and GDI/handle counts over repeated sessions. The Wine environment had no usable audio device. Actual sound quality and native timing remain unknown. Custom layouts, in-app updates and deployment are pending decisions.
