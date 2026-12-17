@@ -115,7 +115,7 @@ static void place(void) {
     h = min(h, r.bottom - r.top);
     if (!readInt(L"Width", 0)) {
         x = (r.left + r.right - w) / 2;
-        y = r.bottom - h - 40;
+        y = r.bottom - h - px(40);
     }
     SetWindowPos(mainWin, HWND_TOPMOST, limit(x, r.left, r.right - w),
                  limit(y, r.top, r.bottom - h), w, h, SWP_NOACTIVATE);
@@ -738,6 +738,8 @@ static const BYTE scans[3][14] = {{41, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 2
                                   {44, 45, 46, 47, 48, 49, 50, 51, 52}};
 static HHOOK physicalHook;
 static BOOL physicalWanted, hardwareShift, hardwareCaps, backHeld;
+static DWORD lastAccentTime;
+static HWND accentFocus;
 static BOOL held[64];
 static DWORD highlightUntil[64];
 enum { PHYSICAL_FEEDBACK = WM_APP + 10, LIGHT_TIMER = 7 };
@@ -813,6 +815,7 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
             pair[1].ki.dwFlags |= KEYEVENTF_KEYUP;
             if (SendInput(2, pair, sizeof(INPUT)) == 0)
                 return CallNextHookEx(NULL, code, event, data);
+            accentFocus = NULL;
             held[scan] = TRUE;
             shift = FALSE;
             PostMessageW(mainWin, PHYSICAL_FEEDBACK, scan, 1);
@@ -845,6 +848,8 @@ static void setPhysical(BOOL on) {
 }
 
 static void hideKeyboard(void) {
+    KillTimer(mainWin, 2);
+    edge = 0;
     suspendPhysical();
     if (dialog) {
         recording = FALSE;
@@ -1082,8 +1087,6 @@ static void themeMenu(void) {
     if (choice)
         chooseTheme(choice - 1);
 }
-static DWORD lastAccentTime;
-static HWND accentFocus;
 static void press(Key k) {
     if (k.action == CAPS) {
         clickSound(TYPE_CLICK);
@@ -2154,7 +2157,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     if (!bindKey(shortcut)) {
         warn(mainWin, L"Shortcut unavailable. Choose a different combination in Settings.");
     }
-    if (!setModeKey((WORD)readInt(L"ModeKey", MODE_DEFAULT))) {
+    int savedMode = readInt(L"ModeKey", MODE_DEFAULT);
+    if ((savedMode && (!LOBYTE(savedMode) || modifier(LOBYTE(savedMode)) ||
+                       (savedMode & ~0x0fff))) ||
+        !setModeKey((WORD)savedMode)) {
         modeKey = 0;
         if (readInt(L"ModeKey", 0))
             warn(mainWin, L"Physical keyboard shortcut unavailable. Use the keyboard button or "
