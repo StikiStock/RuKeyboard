@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RuKeyboard · Bind mode for your QWERTY keyboard</title>
+<meta name="description" content="Keep Windows in English. Use Bind mode on your physical QWERTY keyboard to type Russian in Windows apps, offline.">
+<link rel="icon" href="images/logo-light.svg">
+<link rel="stylesheet" href="style.css">
+<header>
+  <a class="brand" href="./"><picture><source media="(prefers-color-scheme: dark)" srcset="images/logo.svg"><img src="images/logo-light.svg" alt="" width="34" height="34"></picture>RuKeyboard</a>
+  <nav><a href="#practice">Bind mode</a><a href="#questions">FAQ</a><a href="https://github.com/StikiStock/RuKeyboard">GitHub</a></nav>
+</header>
+<main>
+<section class="hero">
+  <h1>Your keyboard. <em>Russian letters.</em></h1>
+  <p>Keep Windows in English. Choose Phonetic (QWERTY) in RuKeyboard<br>
+  and press <kbd>Ctrl + Alt + R</kbd> to turn on <strong>Bind mode</strong>.</p>
+  <div class="example"><span>Type</span> <kbd>privet</kbd> <span>on your keyboard and get</span> <em lang="ru">привет</em></div>
+  <a class="download" href="https://github.com/StikiStock/RuKeyboard/releases/latest"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Download for Windows</a>
+  <small>Windows 10 &amp; 11 x64 &nbsp;·&nbsp; Portable &nbsp;·&nbsp; Offline</small>
+  <figure>
+    <img id="preview" src="images/mist.png" width="676" height="240" alt="RuKeyboard in Mist in Bind mode with Phonetic selected and P highlighting п">
+    <figcaption>Theme preview <span id="choices" role="group" aria-label="Keyboard theme"></span><output id="theme">Mist</output></figcaption>
+  </figure>
+</section>
+<section id="practice">
+  <h2>Using <em>Bind mode</em></h2>
+  <article>
+    <div><h3>Switch with one shortcut</h3><p>Click a text field in your app. Press <kbd>Ctrl + Alt + R</kbd> or click the keyboard icon. When it shows RU, your physical keys type Russian. Press the shortcut again to type English. Windows stays in English throughout.</p></div>
+    <img src="images/physical.png" alt="Physical mode with F highlighted on а" loading="lazy">
+  </article>
+  <article>
+    <div><h3>Start with familiar sounds</h3><p>Open Settings → Keyboard → Layout. Choose Phonetic (QWERTY) to type <strong>privet</strong> for <span lang="ru">привет</span>. Prefer the Standard Russian layout? Use <strong>ghbdtn</strong> instead. The small labels show US key positions.</p></div>
+    <img src="images/phonetic.png" alt="Phonetic keyboard showing English position hints" loading="lazy">
+  </article>
+  <article>
+    <div><h3>Practice reading cursive</h3><p>Choose Handwritten in Appearance. The labels change while your document keeps its own font. For stress marks, click Ударение after a vowel, as in <span lang="ru">молоко́</span>.</p></div>
+    <img src="images/handwriting.png" alt="Handwritten Cyrillic key labels in Dusk" loading="lazy">
+  </article>
+</section>
+<section id="maintenance">
+  <h2>Under maintenance</h2>
+  <p><strong>RuSpeak</strong> (pronunciation) and <strong>RuHover</strong> (dictionary lookup) are experimental tools under maintenance. Neither is included in the stable RuKeyboard download.</p>
+</section>
+<section id="questions">
+  <h2>Questions</h2>
+  <details><summary>How do I get started?</summary><p>Download the Windows x64 ZIP from the latest GitHub release. Extract it and run RuKeyboard.exe. The app is unsigned. You can compare its SHA-256 with the release notes before running it.</p></details>
+  <details><summary>Where does my typing go?</summary><p>Click a text field in another app first. You can also click the on-screen letters with Bind mode off. RuKeyboard sends Unicode input there without touching the clipboard. Some games, elevated windows and secure fields may reject it. The images here are screenshots of the Windows app.</p></details>
+  <details><summary>Does it record keystrokes?</summary><p>No. Bind mode (called physical keyboard mode in Settings) uses a keyboard hook only while active and visible. It highlights keys onscreen, so turn it off before entering sensitive information. The app works offline and stores preferences locally.</p></details>
+  <details><summary>How do I hide the keyboard?</summary><p>Press <kbd>Ctrl + Alt + K</kbd> or click the dash. The shortcut or tray icon brings it back. Hiding suspends physical typing.</p></details>
+</section>
+</main>
+<footer><strong>RuKeyboard</strong><a href="https://github.com/StikiStock/RuKeyboard/blob/main/docs/Guide.txt">User guide</a><a href="https://github.com/StikiStock/RuKeyboard/releases">Release history</a></footer>
+<script src="themes.js"></script>
+</html>
