@@ -301,6 +301,9 @@ static const Palette *palette(void) { return &themes[theme == SYSTEM_THEME ? sys
 static const int scales[] = {70, 80, 90, 100, 110, 120, 130, 140};
 
 static BOOL bold, previousBold, phonetic, previousPhonetic;
+static RECT shortcutBadge;
+static int modeLeft;
+static WCHAR shortcutLabel[110];
 static void layout(int w, int h);
 // Only the desktop compositor rounds the window. Unsupported builds stay square.
 static void shape(HWND h) {
@@ -1161,8 +1164,6 @@ static void layout(int w, int h) {
     add(end - 2 * b, 0, b, b, HIDE, L"—");
     add(end - b, 0, b, b, QUIT, L"×");
     int modeWidth = limit(header * 17 / 10, 58, 86);
-    int modeLeft =
-        min(keys[0].box.left - modeWidth - 4, pad + header + limit(header * 27 / 10, 96, 140));
     add(modeLeft, 0, modeWidth, b, PHYSICAL, L"");
     LPCWSTR *lines = rows[phonetic];
     for (int i = 0; i < 3; i++, y += row) {
@@ -1416,41 +1417,67 @@ static void drawBadge(HDC dc, RECT r, COLORREF ink, COLORREF base) {
         }
 }
 // Keep the shortcut inside the existing draggable area. Only show the live binding.
-static void drawShortcut(HDC dc, const Palette *p) {
+static void arrangeHeader(HWND h) {
     int left = pad + header - 10 + header / 5;
-    int space = keys[4].box.left - left - 5;
-    if (space < 36)
-        return;
+    RECT *mode = &keys[4].box;
+    int width = mode->right - mode->left;
+    int right = keys[0].box.left;
+    int space = max(0, right - width - left - 9);
+    prepareFonts(min(unit, row));
+    HDC dc = GetDC(h);
     HFONT old = SelectObject(dc, bar);
-    WCHAR text[110] = L"No shortcut";
     SIZE size = {0};
+    lstrcpyW(shortcutLabel, L"No shortcut");
     for (int pass = 0; pass < 2; pass++) {
         if (registered)
-            shortcutText(shortcut, text, pass == 0);
-        GetTextExtentPoint32W(dc, text, lstrlenW(text), &size);
-        if (size.cx + 16 <= space)
+            shortcutText(shortcut, shortcutLabel, pass == 0);
+        GetTextExtentPoint32W(dc, shortcutLabel, lstrlenW(shortcutLabel), &size);
+        if (!registered || size.cx + 16 <= space)
             break;
     }
+    SelectObject(dc, old);
+    ReleaseDC(h, dc);
     int height = min(header - 8, size.cy + 6);
-    RECT badge = {left, (header - height) / 2, left + min(space, max(height, size.cx + 16)),
-                  (header + height) / 2};
+    SetRect(&shortcutBadge, left, (header - height) / 2,
+            left + (space < 36 ? 0 : min(space, max(height, size.cx + 16))),
+            (header + height) / 2);
+    mode->left = min(right - width - 4, (shortcutBadge.right + right - width) / 2);
+    mode->right = mode->left + width;
+    modeLeft = mode->left;
+}
+static void drawShortcut(HDC dc, const Palette *p) {
+    RECT badge = shortcutBadge;
+    if (IsRectEmpty(&badge))
+        return;
+    HFONT old = SelectObject(dc, bar);
     drawBadge(dc, badge, p->hover, p->base);
     SetTextColor(dc, p->ink);
     InflateRect(&badge, -5, 0);
-    DrawTextW(dc, text, -1, &badge,
+    DrawTextW(dc, shortcutLabel, -1, &badge,
               DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
     SelectObject(dc, old);
 }
 static void updateTips(HWND h) {
+    if (count)
+        arrangeHeader(h);
     if (!tips)
         return;
+    SendMessageW(tips, TTM_SETMAXTIPWIDTH, 0, px(330));
+    static WCHAR modeTip[256];
+    modeTip[0] = 0;
+    if (modeId) {
+        shortcutText(modeKey, modeTip, TRUE);
+        lstrcatW(modeTip, L" – ");
+    }
+    lstrcatW(modeTip, physicalHook
+        ? L"Return to normal typing."
+        : L"Type Russian with your physical keyboard.\r\n"
+          L"Uses US QWERTY positions regardless of Windows input language.");
     for (int i = 0; i < count; i++) {
         LPWSTR text = NULL;
         switch (keys[i].action) {
         case PHYSICAL:
-            text = physicalHook ? L"Physical typing is on. Click to stop."
-                                : L"Type Russian with your physical keyboard. Configure the "
-                                  L"shortcut in Settings > Keyboard.";
+            text = modeTip;
             break;
         case THEME:
             text = L"Click to cycle themes. Right-click to choose one.";
@@ -1483,7 +1510,10 @@ static void updateTips(HWND h) {
         t.uFlags = TTF_SUBCLASS;
         t.rect = keys[i].box;
         t.lpszText = text;
-        if (!SendMessageW(tips, TTM_ADDTOOLW, 0, (LPARAM)&t)) {
+        TOOLINFOW existing = {.cbSize = sizeof(existing), .hwnd = h, .uId = t.uId};
+        if (!SendMessageW(tips, TTM_GETTOOLINFOW, 0, (LPARAM)&existing))
+            SendMessageW(tips, TTM_ADDTOOLW, 0, (LPARAM)&t);
+        else {
             SendMessageW(tips, TTM_NEWTOOLRECTW, 0, (LPARAM)&t);
             SendMessageW(tips, TTM_UPDATETIPTEXTW, 0, (LPARAM)&t);
         }
@@ -2110,7 +2140,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
                            NULL);
     if (tips) {
         SendMessageW(tips, TTM_SETDELAYTIME, TTDT_INITIAL, 750);
-        updateTips(mainWin);
     }
     taskbar = RegisterWindowMessageW(L"TaskbarCreated");
     tray.cbSize = sizeof(tray);
@@ -2131,6 +2160,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
             warn(mainWin, L"Physical keyboard shortcut unavailable. Use the keyboard button or "
                           L"change the shortcut in Settings > Keyboard.");
     }
+    updateTips(mainWin);
     if (lstrcmpiW(args, L"/tray") || !registered || !added)
         ShowWindow(mainWin, SW_SHOWNOACTIVATE);
     MSG msg;
