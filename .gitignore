@@ -5,3 +5,7 @@
 /openrussian/
 /tests/*.exe
 __pycache__/
+
+/tests/Silero/
+/cache/
+/Silero-RU-x64.zip

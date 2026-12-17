@@ -18,3 +18,6 @@ typedef struct {
 } SpeechProgress;
 LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
                    SpeechProgress *progress);
+BOOL speech_wait(const Speech *config, HANDLE cancel, SpeechProgress *progress, int pass);
+void silero_list(VoiceList *list);
+LPCWSTR silero_run(const Speech *config, LPCWSTR text, HANDLE cancel, SpeechProgress *progress);

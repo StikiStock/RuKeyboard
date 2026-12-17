@@ -11,21 +11,25 @@ static LPCWSTR missing(void) {
                  L"language → Speech, then refresh voices. Some Windows voices are unavailable to "
                  L"desktop SAPI.";
 }
+BOOL speech_wait(const Speech *config, HANDLE cancel, SpeechProgress *progress, int n) {
+    DWORD remaining = n > 1 ? config->pause : 0;
+    if (remaining)
+        InterlockedExchange(&progress->pass, -n);
+    while (remaining || InterlockedCompareExchange(&progress->paused, 0, 0)) {
+        BOOL paused = InterlockedCompareExchange(&progress->paused, 0, 0);
+        DWORD tick = paused ? 35 : min(remaining, 35);
+        if (WaitForSingleObject(cancel, tick) != WAIT_TIMEOUT)
+            return FALSE;
+        if (!paused)
+            remaining -= tick;
+    }
+    return WaitForSingleObject(cancel, 0) == WAIT_TIMEOUT;
+}
+
 static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE cancel,
                  SpeechProgress *progress) {
     for (int n = 1; n <= config->repeats; n++) {
-        DWORD remaining = n > 1 ? config->pause : 0;
-        if (remaining)
-            InterlockedExchange(&progress->pass, -n);
-        while (remaining || InterlockedCompareExchange(&progress->paused, 0, 0)) {
-            BOOL paused = InterlockedCompareExchange(&progress->paused, 0, 0);
-            DWORD tick = paused ? 35 : min(remaining, 35);
-            if (WaitForSingleObject(cancel, tick) != WAIT_TIMEOUT)
-                return FALSE;
-            if (!paused)
-                remaining -= tick;
-        }
-        if (WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT)
+        if (!speech_wait(config, cancel, progress, n))
             break;
         if (FAILED(ISpVoice_Speak(voice, text, SPF_ASYNC | SPF_IS_NOT_XML, NULL)))
             return FALSE;
@@ -58,7 +62,7 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
 }
 
 // All COM objects stay in the calling worker apartment.
-LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
+static LPCWSTR sapi_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
                    SpeechProgress *progress) {
     ISpObjectTokenCategory *cat = NULL;
     IEnumSpObjectTokens *tokens = NULL;
@@ -112,4 +116,14 @@ done:
         IEnumSpObjectTokens_Release(tokens);
     ISpObjectTokenCategory_Release(cat);
     return error;
+}
+
+LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
+                   SpeechProgress *progress) {
+    if (!list && !wcsncmp(config->voice.name, L"Silero - ", 9))
+        return silero_run(config, text, cancel, progress);
+    if (list)
+        silero_list(list);
+    LPCWSTR error = sapi_run(config, text, cancel, list, progress);
+    return list && list->count ? NULL : error;
 }

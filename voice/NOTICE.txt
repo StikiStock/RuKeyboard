@@ -1,0 +1,16 @@
+RuSpeak optional Russian voice pack for Windows x64
+Extract the Silero folder next to RuKeyboard-Experimental.exe.
+Settings > Speech > Refresh > Silero - Xenia > Test. Enable RuSpeak and Save.
+Allow time for the CPU model to load on each new request.
+
+Silero v4_ru, unmodified model by the Silero Team, for noncommercial use.
+https://github.com/snakers4/silero-models
+https://models.silero.ai/models/tts/ru/v4_ru.pt
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+See Silero-LICENSE.txt. No endorsement is implied.
+
+CPython 3.11.9 embedded distribution (LICENSE.txt), PyTorch 2.5.1 CPU,
+NumPy 1.26.4 and dependencies retain their respective licenses in the
+distribution and .dist-info folders. Development headers and static libraries
+are omitted from the PyTorch runtime. Use trusted packs only.
