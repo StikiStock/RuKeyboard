@@ -370,7 +370,7 @@ static void choices(HWND h, int id, LPCWSTR name) {
 static void showTab(HWND h, int current) {
     static const int ids[][15] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 222, 223, 224, 233, 225, 234, 235},
-                                  {226, 201, 202, 205, 203, 227, 228, 229, 230}};
+                                  {226, 201, 202, 205, 203, 227, 228, 229, 230, 236, 237}};
     for (int page = 0; page < 3; page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
@@ -529,8 +529,11 @@ static void finishSettings(HWND h, BOOL save) {
 }
 static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
-    case WM_INITDIALOG:
+    case WM_INITDIALOG: {
         dialog = h;
+        WCHAR version[40] = L"Version ";
+        GetDlgItemTextW(h, 236, version + 8, ARRAYSIZE(version) - 8);
+        SetDlgItemTextW(h, 236, version);
         oldCorners = corners;
         choices(h, 214, L"Square");
         choices(h, 214, L"Subtle");
@@ -559,6 +562,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         CheckDlgButton(h, 203, startup() ? BST_CHECKED : BST_UNCHECKED);
         initExtras(h);
         return TRUE;
+    }
     case WM_DRAWITEM:
         if (wp == 200) {
             drawTab((DRAWITEMSTRUCT *)lp);
@@ -582,6 +586,12 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case 237:
+            if ((INT_PTR)ShellExecuteW(h, L"open",
+                    L"https://github.com/StikiStock/RuKeyboard/releases/latest",
+                    NULL, NULL, SW_SHOWNORMAL) <= 32)
+                warn(h, L"Could not open the release page in your browser.");
+            return TRUE;
         case 235:
             SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, 0, 0);
             return TRUE;
