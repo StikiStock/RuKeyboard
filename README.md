@@ -23,7 +23,7 @@ Try typing **молоко** and clicking **Ударение** after the last vow
 
 ## Type with your physical keyboard
 
-Keep Windows set to English. Click the keyboard button beside the shortcut or press **Ctrl+Alt+R**. When the button reads **RU**, use the small Latin letters as a guide. Each key lights up as you press it.
+Keep Windows set to English. Click the keyboard button in the top bar or press **Ctrl+Alt+R**. When the button reads **RU**, use the small Latin letters as a guide. Each key lights up as you press it.
 
 ![Physical mode showing the F key highlighted on the Russian letter а](docs/images/physical.png)
 
@@ -54,6 +54,7 @@ The handwritten font changes the key labels. Your text keeps the font of the app
 | Move or resize | Drag the top bar, an edge, or a corner |
 | Keep the keyboard in place | Right-click the top bar and select **Lock position** or **Lock size** |
 | Pick a theme | Click the palette to cycle, or right-click it for the list |
+| Hide or exit | **—** hides to the tray. Click the tray icon to toggle visibility. **×** exits |
 | Change the global shortcut | Open **Settings → General** |
 
 Choose from six themes or follow Windows. Set opacity from 20% to 100% and enable **Full opacity on hover** to make the keys easier to read when you reach for them.

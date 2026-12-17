@@ -300,7 +300,7 @@ static void checkSystemTheme(void) {
 static const Palette *palette(void) { return &themes[theme == SYSTEM_THEME ? systemTheme : theme]; }
 static const int scales[] = {70, 80, 90, 100, 110, 120, 130, 140};
 
-static BOOL bold, previousBold, hideOnClose, phonetic, previousPhonetic;
+static BOOL bold, previousBold, phonetic, previousPhonetic;
 static void layout(int w, int h);
 // Only the desktop compositor rounds the window. Unsupported builds stay square.
 static void shape(HWND h) {
@@ -367,7 +367,7 @@ static void choices(HWND h, int id, LPCWSTR name) {
 static void showTab(HWND h, int current) {
     static const int ids[][15] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 222, 223, 224, 233, 225, 234, 235},
-                                  {226, 201, 202, 205, 211, 203, 227, 228, 229, 230}};
+                                  {226, 201, 202, 205, 203, 227, 228, 229, 230}};
     for (int page = 0; page < 3; page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
@@ -470,7 +470,6 @@ static void restoreDefaults(HWND h) {
     bold = phonetic = FALSE;
     SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, MODE_DEFAULT, 0);
     showKey(h, DEFAULT_KEY);
-    CheckDlgButton(h, 211, BST_UNCHECKED);
     CheckDlgButton(h, 203, BST_UNCHECKED);
     syncOptions(h);
     refreshLayout();
@@ -545,7 +544,6 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         SendDlgItemMessageW(h, 212, CB_SETCURSEL, phonetic, 0);
         positionDialog(h);
         CheckDlgButton(h, 210, bold ? BST_CHECKED : BST_UNCHECKED);
-        CheckDlgButton(h, 211, hideOnClose ? BST_CHECKED : BST_UNCHECKED);
         for (int i = 0; i < ARRAYSIZE(themes); i++)
             choices(h, 206, themes[i].name);
         choices(h, 206, L"Windows");
@@ -678,7 +676,6 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 return TRUE;
             }
             preview(h);
-            hideOnClose = IsDlgButtonChecked(h, 211) == BST_CHECKED;
             updateTips(mainWin);
             if (!writeInt(L"Opacity", options.opacity) || !writeInt(L"Sounds", options.sounds) ||
                 !writeInt(L"Hover", options.opaqueHover) ||
@@ -687,8 +684,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 !writeInt(L"LockSize", options.lockSize) || !writeInt(L"Shortcut", k) ||
                 !writeInt(L"ModeKey", modeKey) || !writeInt(L"Theme", theme) ||
                 !writeInt(L"Font", fontIds[face]) || !writeInt(L"Bold", bold) ||
-                !writeInt(L"Corners", corners) || !writeInt(L"Phonetic", phonetic) ||
-                !writeInt(L"HideOnClose", hideOnClose))
+                !writeInt(L"Corners", corners) || !writeInt(L"Phonetic", phonetic))
                 warn(h, L"Unable to save settings. Move the program to a writable folder.");
             finishSettings(h, TRUE);
             return TRUE;
@@ -886,7 +882,6 @@ static void menu(void) {
     AppendMenuW(m, MF_STRING, 1, IsWindowVisible(mainWin) ? L"Hide keyboard" : L"Show keyboard");
     AppendMenuW(m, MF_STRING, 2, L"Settings…");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(m, MF_STRING | (hideOnClose ? MF_CHECKED : 0), 4, L"Hide in tray when closed");
     AppendMenuW(m, MF_STRING | (startup() ? MF_CHECKED : 0), 5, L"Launch on startup");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (options.lockMove ? MF_CHECKED : 0), 7, L"Lock position");
@@ -908,14 +903,6 @@ static void menu(void) {
         toggle();
     if (cmd == 2)
         settings();
-    if (cmd == 4) {
-        hideOnClose = !hideOnClose;
-        if (!writeInt(L"HideOnClose", hideOnClose))
-            warn(mainWin, L"Could not save this setting.");
-        if (dialog)
-            CheckDlgButton(dialog, 211, hideOnClose ? BST_CHECKED : BST_UNCHECKED);
-        updateTips(mainWin);
-    }
     if (cmd == 5) {
         if (!setStartup(!startup()))
             warn(mainWin, L"Windows could not change the startup setting.");
@@ -1467,7 +1454,7 @@ static void updateTips(HWND h) {
             text = L"Hide in tray";
             break;
         case QUIT:
-            text = hideOnClose ? L"Hide in tray" : L"Exit";
+            text = L"Exit";
             break;
         case STRESS:
             text = L"Add a stress mark after a vowel";
@@ -2023,12 +2010,15 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             menu();
         return 0;
     case WM_CLOSE:
-        if (hideOnClose)
-            hideKeyboard();
-        else
+        DestroyWindow(h);
+        return 0;
+    case WM_ENDSESSION:
+        if (wp)
             DestroyWindow(h);
         return 0;
     case WM_DESTROY:
+        KillTimer(h, 1);
+        KillTimer(h, 2);
         suspendPhysical();
         setModeKey(0);
         closeAudio(h);
@@ -2104,7 +2094,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
             face = i;
     bold = readInt(L"Bold", 0) != 0;
     phonetic = readInt(L"Phonetic", 0) != 0;
-    hideOnClose = readInt(L"HideOnClose", 0) != 0;
     loadScript();
     WNDCLASSW wc = {0};
     wc.hInstance = inst;
