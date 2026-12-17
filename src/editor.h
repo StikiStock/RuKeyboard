@@ -3,29 +3,54 @@ enum { SLOT = 400, HISTORY = 32 };
 typedef struct {
     Arrangement history[HISTORY + 1];
     int current, last, selected, source, target;
-    HFONT letterFont;
+    HFONT letterFont, hintFont;
     POINT origin;
     BOOL dragging;
 } Draft;
 static Draft draft;
 
 static int slotRow(int n) { return n < 13 ? 0 : n < 24 ? 1 : 2; }
+static LPCWSTR positionName(int pos, WCHAR name[2]) {
+    int r = slotRow(pos);
+    name[0] = hints[r][pos - rowStart[r]];
+    name[1] = 0;
+    switch (name[0]) {
+    case L'`': return L"backtick";
+    case L'[': return L"left bracket";
+    case L']': return L"right bracket";
+    case L';': return L"semicolon";
+    case L'\'': return L"apostrophe";
+    case L',': return L"comma";
+    case L'.': return L"period";
+    default: return name;
+    }
+}
 static int slotIndex(HWND button) {
     int pos = GetDlgCtrlID(button) - SLOT;
     return (unsigned)pos < LETTER_COUNT && GetParent(button) == editor ? pos : -1;
 }
 static void displayDraft(void) {
-    WCHAR message[100] = L"Choose two letters to swap, or drag one onto another.";
+    WCHAR message[120] = L"Click two letters to swap, or drag one onto another.";
     LPCWSTR letters = draft.history[draft.current].letters;
     for (int i = 0; i < LETTER_COUNT; i++) {
-        int r = slotRow(i);
-        WCHAR s[] = {letters[i], ' ', hints[r][i - rowStart[r]], 0};
+        WCHAR name[2];
+        // The native button text doubles as its accessible name.
+        WCHAR s[64];
+        wsprintfW(s, L"%c, physical key %s%s", letters[i], positionName(i, name),
+                  i == draft.selected ? L", selected" : L"");
         SetDlgItemTextW(editor, SLOT + i, s);
     }
-    if (draft.selected >= 0)
-        wsprintfW(message, L"Selected %c. Choose a second letter to swap. Esc clears the selection.",
-                  letters[draft.selected]);
+    if (draft.selected >= 0) {
+        int i = draft.selected;
+        WCHAR name[2];
+        wsprintfW(message, L"Selected %c on %s. Choose a second letter or press Esc to clear.",
+                  letters[i], positionName(i, name));
+    }
     SetDlgItemTextW(editor, 300, message);
+    HWND focus = GetFocus();
+    if ((!draft.current && focus == GetDlgItem(editor, 303)) ||
+        (draft.current == draft.last && focus == GetDlgItem(editor, 304)))
+        SetFocus(GetDlgItem(editor, SLOT));
     EnableWindow(GetDlgItem(editor, 303), draft.current > 0);
     EnableWindow(GetDlgItem(editor, 304), draft.current < draft.last);
     RedrawWindow(editor, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
@@ -62,10 +87,34 @@ static int dropSlot(HWND button, LPARAM lp) {
         draft.dragging = TRUE;
     return slotIndex(WindowFromPoint(pt));
 }
+static BOOL historyKey(WPARAM key) {
+    return (key == 'Z' || key == 'Y') && (GetKeyState(VK_CONTROL) & 0x8000) &&
+           !(GetKeyState(VK_MENU) & 0x8000);
+}
 static LRESULT CALLBACK slotProc(HWND button, UINT msg, WPARAM wp, LPARAM lp,
                                  UINT_PTR id, DWORD_PTR data) {
     int pos = (int)data;
+    if ((msg == WM_GETDLGCODE || msg == WM_KEYDOWN) && historyKey(wp)) {
+        if (msg == WM_GETDLGCODE)
+            return DLGC_WANTMESSAGE;
+        if (msg == WM_KEYDOWN) {
+            if (GetCapture() == NULL) {
+                BOOL redo = wp == 'Y' || (GetKeyState(VK_SHIFT) & 0x8000);
+                SendMessageW(editor, WM_COMMAND, redo ? 304 : 303, 0);
+            }
+            return 0;
+        }
+    }
+    if (pos < 0)
+        return DefSubclassProc(button, msg, wp, lp);
     switch (msg) {
+    case WM_SETFOCUS:
+        if (draft.source < 0)
+            SetDlgItemTextW(editor, 305, L"Arrow keys move. Space selects. Ctrl+Z undoes.");
+        break;
+    case WM_KILLFOCUS:
+        SetDlgItemTextW(editor, 305, L"Save in Settings to keep your changes.");
+        break;
     case WM_GETDLGCODE:
         return DLGC_WANTARROWS | DLGC_BUTTON |
                (wp == VK_RETURN || wp == VK_SPACE || wp == VK_ESCAPE ? DLGC_WANTMESSAGE : 0);
@@ -155,16 +204,24 @@ static void drawSlot(DRAWITEMSTRUCT *item) {
     FrameRect(dc, &rect, GetSysColorBrush(active ? COLOR_HIGHLIGHTTEXT : COLOR_3DSHADOW));
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, GetSysColor(active ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
-    WCHAR label[8];
-    GetWindowTextW(item->hwndItem, label, ARRAYSIZE(label));
+    int r = slotRow(pos);
+    LPCWSTR letter = draft.history[draft.current].letters + pos;
     RECT hint = rect;
-    hint.left += (rect.right / 10);
-    hint.top++;
-    DrawTextW(dc, label + 2, 1, &hint, DT_SINGLELINE | DT_NOPREFIX);
+    int inset = max(3, rect.right / 10);
+    hint.left += inset + 1;
+    hint.top += inset / 2;
+    if (draft.hintFont)
+        SelectObject(dc, draft.hintFont);
+    DrawTextW(dc, hints[r] + pos - rowStart[r], 1, &hint, DT_SINGLELINE | DT_NOPREFIX);
     if (draft.letterFont)
         SelectObject(dc, draft.letterFont);
     rect.top += rect.bottom / 5;
-    DrawTextW(dc, label, 1, &rect, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    DrawTextW(dc, letter, 1, &rect, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    // A solid underline distinguishes selection from keyboard focus without color.
+    if (pos == draft.selected || pos == draft.target) {
+        RECT line = {inset, rect.bottom - inset - 1, rect.right - inset, rect.bottom - inset + 1};
+        FillRect(dc, &line, GetSysColorBrush(COLOR_HIGHLIGHTTEXT));
+    }
     if (item->itemState & ODS_FOCUS) {
         rect = item->rcItem;
         InflateRect(&rect, -2, -2);
@@ -176,10 +233,16 @@ static INT_PTR CALLBACK editProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_INITDIALOG:
         editor = h;
+        SendMessageW(h, WM_SETICON, ICON_SMALL, (LPARAM)smallIcon);
         RECT size = {0, 0, 0, 12};
         MapDialogRect(h, &size);
         draft.letterFont = CreateFontW(-size.bottom, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
                                         0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        draft.hintFont = CreateFontW(-max(9, size.bottom / 2), 0, 0, 0, FW_NORMAL, 0, 0, 0,
+                                     DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        const int commands[] = {301, 302, 303, 304, IDOK, IDCANCEL};
+        for (int i = 0; i < ARRAYSIZE(commands); i++)
+            SetWindowSubclass(GetDlgItem(h, commands[i]), slotProc, 1, (DWORD_PTR)-1);
         for (int i = 0; i < LETTER_COUNT; i++) {
             int r = slotRow(i);
             int x = 12 + (i - rowStart[r] + r) * 28, y = 27 + r * 27;
@@ -224,6 +287,10 @@ static INT_PTR CALLBACK editProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return FALSE;
         return TRUE;
     }
+    case WM_SHOWWINDOW:
+        if (!wp && draft.source >= 0)
+            ReleaseCapture();
+        break;
     case WM_CLOSE:
         EndDialog(h, IDCANCEL);
         return TRUE;
@@ -240,6 +307,8 @@ static void editLayout(HWND h) {
     editor = NULL;
     if (draft.letterFont)
         DeleteObject(draft.letterFont);
+    if (draft.hintFont)
+        DeleteObject(draft.hintFont);
     if (!IsWindow(mainWin))
         return;
     EnableWindow(mainWin, TRUE);

@@ -1484,6 +1484,8 @@ static void refreshIcons(HWND h) {
         SendMessageW(h, WM_SETICON, ICON_SMALL, (LPARAM)chrome);
         if (dialog)
             SendMessageW(dialog, WM_SETICON, ICON_SMALL, (LPARAM)chrome);
+        if (editor)
+            SendMessageW(editor, WM_SETICON, ICON_SMALL, (LPARAM)chrome);
         if (previous)
             DestroyIcon(previous);
     }
