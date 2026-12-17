@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="32" height="32" role="img" aria-label="Я">
+  <rect x="57.5" y="57.5" width="909" height="909" rx="162" fill="none" stroke="#536172" stroke-width="37"/>
+  <path fill="#394757" fill-rule="evenodd" d="M778 234H511C366 234 274 307 274 411C274 486 324 543 408 568L246 790H390L535 590H592V790H706V310ZM592 339V487H511C433 487 390 461 390 411C390 363 434 339 511 339Z"/>
+</svg>
