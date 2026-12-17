@@ -12,6 +12,11 @@ changes, then Save to keep them or Cancel to revert. Hide and show the
 keyboard without losing the open dialog or pending edits. Exit discards
 unsaved changes. Reset defaults is a preview until you click Save.
 
+Settings saves through a temporary copy beside the INI. If another program
+has locked the settings file, close it and click Save again. If the folder
+cannot create or rename files, move the app and INI to a writable folder.
+Changes made immediately through the tray or by dragging are separate.
+
 Appearance
 ----------
 Left-click the palette to cycle through White, Ivory, Mist, Slate,
@@ -51,7 +56,9 @@ Once a layout exists, Edit custom opens it from any preset.
 * Use arrow keys between letters and Space or Enter to select. Escape
   clears a selection on the grid. Tab moves between groups of controls.
 * Use Standard and Use Phonetic copy a preset. Undo and Redo include
-  these changes. History is limited to 32 changes in this editing session.
+  these changes. Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. History
+  is limited to 32 changes in this editing session. A solid underline marks
+  the selection. A dotted border marks keyboard focus.
 * The normal keyboard and physical remapping pause while editing.
   Use layout previews the arrangement in Settings. Cancel in the editor
   discards its draft. Save in Settings keeps changes. Cancel in Settings
@@ -97,7 +104,9 @@ The shortcut preference is saved. Typed text is never saved or sent online.
 Physical mode affects the focused app. Turn it off before entering
 passwords or sensitive text since key highlights are visible to others.
 Ctrl, Alt and Windows shortcuts keep working except for assigned hotkeys.
-Other keyboard layouts may have different printed key labels. Secure or
+If a modifier sends a held key through to Windows, its remaining repeats
+and release pass through too. Release the key and press it again to resume
+Russian typing. Other layouts may have different printed key labels. Secure or
 elevated windows and apps that ignore Unicode input may not work.
 
 Updating
