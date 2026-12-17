@@ -26,12 +26,25 @@
 <section id="practice">
   <h2>Using <em>Bind mode</em></h2>
   <article>
-    <div><h3>Switch with one shortcut</h3><p>Click a text field in your app. Press <kbd>Ctrl + Alt + R</kbd> or click the keyboard icon. When it shows RU, your physical keys type Russian. Press the shortcut again to type English. Windows stays in English throughout.</p></div>
+    <div><h3>Switch with one shortcut</h3><p>Click a text field in your app. Press <kbd>Ctrl + Alt + R</kbd> or click the keyboard icon. When it shows RU, your physical keys type Russian. Press the shortcut again to type English. If the shortcut is taken, use the button or set another shortcut in Settings → Keyboard.</p></div>
     <img src="images/physical.png" alt="Physical mode with F highlighted on а" loading="lazy">
   </article>
-  <article>
-    <div><h3>Start with familiar sounds</h3><p>Open Settings → Keyboard → Layout. Choose Phonetic (QWERTY) to type <strong>privet</strong> for <span lang="ru">привет</span>. Prefer the Standard Russian layout? Use <strong>ghbdtn</strong> instead. The small labels show US key positions.</p></div>
-    <img src="images/phonetic.png" alt="Phonetic keyboard showing English position hints" loading="lazy">
+  <article id="compare">
+    <div>
+      <h3>One word, two layouts</h3>
+      <p>Compare the keys for <span lang="ru">привет</span> (hello). In RuKeyboard, choose your layout in Settings → Keyboard.</p>
+      <fieldset>
+        <legend>Preview a Bind mode layout</legend>
+        <label><input type="radio" name="layout" value="phonetic" checked> Phonetic</label>
+        <label><input type="radio" name="layout" value="standard"> Standard</label>
+      </fieldset>
+      <p aria-live="polite">
+        <span class="phonetic">Type <kbd>privet</kbd>. The P key types <strong lang="ru">п</strong>.</span>
+        <span class="standard">Type <kbd>ghbdtn</kbd>. The G key types <strong lang="ru">п</strong>.</span>
+      </p>
+    </div>
+    <img class="phonetic" src="images/mist.png" width="676" height="240" alt="Phonetic layout with the P key highlighted on п">
+    <img class="standard" src="images/standard.png" width="676" height="240" alt="Standard layout with the G key highlighted on п">
   </article>
   <article>
     <div><h3>Practice reading cursive</h3><p>Choose Handwritten in Appearance. The labels change while your document keeps its own font. For stress marks, click Ударение after a vowel, as in <span lang="ru">молоко́</span>.</p></div>
@@ -50,6 +63,6 @@
   <details><summary>How do I hide the keyboard?</summary><p>Press <kbd>Ctrl + Alt + K</kbd> or click the dash. The shortcut or tray icon brings it back. Hiding suspends physical typing.</p></details>
 </section>
 </main>
-<footer><strong>RuKeyboard</strong><a href="https://github.com/StikiStock/RuKeyboard/blob/main/docs/Guide.txt">User guide</a><a href="https://github.com/StikiStock/RuKeyboard/releases">Release history</a></footer>
+<footer><a class="source" href="https://github.com/StikiStock/RuKeyboard">RuKeyboard on GitHub</a><a href="https://github.com/StikiStock/RuKeyboard/blob/main/docs/Guide.txt">User guide</a><a href="https://github.com/StikiStock/RuKeyboard/releases">Release history</a></footer>
 <script src="themes.js"></script>
 </html>

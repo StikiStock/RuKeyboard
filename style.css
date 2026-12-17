@@ -24,7 +24,7 @@ small{display:block;margin:11px 0 42px;font-size:14px}
 figure img,article img{box-shadow:0 12px 30px #182f4714,0 2px 6px #182f4714}
 figure img{margin:auto}
 figcaption{justify-content:center;gap:12px;margin:22px auto 0;font-size:14px}
-button{background:none;border:0;padding:7px;cursor:pointer}
+button{background:none;border:0;padding:11px;cursor:pointer}
 button:before{content:"";display:block;width:22px;height:22px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #798794}
 button[aria-pressed=true]:before,button:hover:before{outline:2px solid var(--accent);outline-offset:3px}
 output{min-width:42px;text-align:left;color:var(--ink)}
@@ -37,9 +37,9 @@ details{border-top:1px solid var(--line);padding:19px 0}
 summary{cursor:pointer;font-size:19px;font-weight:600}
 details p{max-width:710px;margin-top:12px}
 footer{padding-bottom:48px}
-footer strong{margin-right:auto}
+footer .source{margin-right:auto;font-weight:600}
 @media(max-width:760px){
-  nav{gap:16px}nav a:first-child{display:none}
+  nav{gap:16px}nav a:last-child{display:none}
   header,footer{font-size:14px;gap:10px}
   .brand{font-size:18px;gap:6px}
   .hero br{display:none}h1 em{display:block}
@@ -64,3 +64,10 @@ footer strong{margin-right:auto}
   .example span:nth-of-type(2){font-size:0}
   .example span:nth-of-type(2)::after{content:"→";font-size:20px}
 }
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#compare fieldset{margin:12px 0;padding:0;border:0}
+#compare legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#compare label{display:inline-flex;align-items:center;min-height:44px;margin-right:15px;gap:6px;cursor:pointer}
+#compare input{accent-color:var(--accent);width:17px;height:17px;margin:0}
+#compare:has([value="phonetic"]:checked) .standard,
+#compare:has([value="standard"]:checked) .phonetic{display:none}
