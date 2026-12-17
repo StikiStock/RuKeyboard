@@ -12,4 +12,9 @@ typedef struct {
     Voice items[VOICES];
     int count;
 } VoiceList;
-LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list);
+// Shared via Interlocked operations. A negative pass means the wait before that pass.
+typedef struct {
+    volatile LONG paused, pass;
+} SpeechProgress;
+LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
+                   SpeechProgress *progress);

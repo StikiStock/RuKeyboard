@@ -11,8 +11,55 @@ static LPCWSTR missing(void) {
                  L"language → Speech, then refresh voices. Some Windows voices are unavailable to "
                  L"desktop SAPI.";
 }
+static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE cancel,
+                 SpeechProgress *progress) {
+    for (int n = 1; n <= config->repeats; n++) {
+        DWORD remaining = n > 1 ? config->pause : 0;
+        if (remaining)
+            InterlockedExchange(&progress->pass, -n);
+        while (remaining || InterlockedCompareExchange(&progress->paused, 0, 0)) {
+            BOOL paused = InterlockedCompareExchange(&progress->paused, 0, 0);
+            DWORD tick = paused ? 35 : min(remaining, 35);
+            if (WaitForSingleObject(cancel, tick) != WAIT_TIMEOUT)
+                return FALSE;
+            if (!paused)
+                remaining -= tick;
+        }
+        if (WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT)
+            break;
+        if (FAILED(ISpVoice_Speak(voice, text, SPF_ASYNC | SPF_IS_NOT_XML, NULL)))
+            return FALSE;
+        InterlockedExchange(&progress->pass, n);
+        BOOL paused = FALSE;
+        for (;;) {
+            if (WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT) {
+                ISpVoice_Speak(voice, NULL, SPF_PURGEBEFORESPEAK | SPF_ASYNC, NULL);
+                return FALSE;
+            }
+            BOOL requested = InterlockedCompareExchange(&progress->paused, 0, 0);
+            if (requested != paused) {
+                HRESULT hr = requested ? ISpVoice_Pause(voice) : ISpVoice_Resume(voice);
+                if (FAILED(hr))
+                    return FALSE;
+                paused = requested;
+            }
+            if (paused) {
+                WaitForSingleObject(cancel, 35);
+                continue;
+            }
+            HRESULT hr = ISpVoice_WaitUntilDone(voice, 35);
+            if (FAILED(hr))
+                return FALSE;
+            if (hr != S_FALSE)
+                break;
+        }
+    }
+    return TRUE;
+}
+
 // All COM objects stay in the calling worker apartment.
-LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list) {
+LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
+                   SpeechProgress *progress) {
     ISpObjectTokenCategory *cat = NULL;
     IEnumSpObjectTokens *tokens = NULL;
     ISpObjectToken *token = NULL, *chosen = NULL;
@@ -53,21 +100,8 @@ LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList 
         FAILED(ISpVoice_SetVoice(voice, chosen)) || FAILED(ISpVoice_SetRate(voice, config->rate)) ||
         FAILED(ISpVoice_SetVolume(voice, (USHORT)config->volume)))
         goto done;
-    for (int n = 0; n < config->repeats; n++) {
-        if (WaitForSingleObject(cancel, n ? config->pause : 0) != WAIT_TIMEOUT)
-            break;
-        if (FAILED(ISpVoice_Speak(voice, text, SPF_ASYNC | SPF_IS_NOT_XML, NULL)))
-            goto done;
-        HRESULT hr;
-        while ((hr = ISpVoice_WaitUntilDone(voice, 35)) == S_FALSE) {
-            if (WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT) {
-                ISpVoice_Speak(voice, NULL, SPF_PURGEBEFORESPEAK | SPF_ASYNC, NULL);
-                goto done;
-            }
-        }
-        if (FAILED(hr))
-            goto done;
-    }
+    if (!play(voice, config, text, cancel, progress))
+        goto done;
     error = NULL;
 done:
     if (voice)

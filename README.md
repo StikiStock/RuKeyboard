@@ -2,7 +2,8 @@
 
 [Build and try the experimental keyboard](docs/Experimental.md) · [Optional dictionary](data/README.md)
 
-This branch builds **RuKeyboard-Experimental.exe** (184 KiB).
+This branch builds **RuKeyboard-Experimental.exe** (189 KiB).
+Pin and drag several words to compare them, or pause and resume pronunciation practice.
 Both features are off by default. The stable download below does not include them.
 The [experimental guide](docs/Experimental.md) covers the separate INI, privacy,
 voice requirements and current Windows testing gaps.

@@ -10,9 +10,14 @@ keyboard controls. Use the build instructions and filenames below for this branc
    From the repository root in Windows Command Prompt run the commands below.
 2. Open Settings → Dictionary, check **Enable RuHover**, and Save.
    Select **друзьями** in a supporting editor and press **Ctrl+Alt+D**.
-   Choose Details to see the example. For **замок**, use the arrows to compare
-   readings. Pin keeps the card open through outside clicks. A new lookup
-   replaces it. Escape and outside left clicks dismiss unpinned cards on a
+   Choose **Example** to reveal the sentence below the controls. This button
+   appears only when the current reading has an example and examples are enabled.
+   For **замок**, use the arrows to compare readings.
+   Select **Pin**, then drag the header to keep the word beside another lookup.
+   Each pin retains its own reading and example. New lookups replace unpinned
+   cards. Close a pin with × or unpin it to restore automatic dismissal.
+   Pins last until you close them, disable RuHover or exit.
+   Escape and outside left clicks dismiss unpinned cards on a
    best-effort basis and still reach the foreground application.
 3. For manual entry, right-click the keyboard header or tray and choose
    **Enter Russian text…**. Type with the on-screen keyboard or paste text
@@ -21,8 +26,11 @@ keyboard controls. Use the build instructions and filenames below for this branc
    SAPI voices. Test a voice, enable **RuSpeak**, then Save. Select a phrase
    and press **Ctrl+Alt+S**. Press again to cancel. Both global shortcuts work
    with the keyboard hidden. Use Ctrl or Alt in custom learning shortcuts.
-5. The floating speech controller offers Stop and Replay. Close it to clear
-   the replay text. Disable it in Speech to discard text after playback.
+5. Drag the RuSpeak label to move the playback controls. The status shows
+   the current repetition or the upcoming one during the wait. **Pause** and
+   **Resume** control speech and the wait between repeats. **Stop** ends the run.
+   Choose **Replay** to start again or × to stop and clear the replay text.
+   Disable the controller in Speech to discard text after playback.
    Set Plays from 1 to 20 and Pause from 0 to 60000 ms. Voice, speed, volume
    and repeat settings also apply to dictionary playback.
 
@@ -41,9 +49,11 @@ for the full OpenRussian build. The keyboard and RuSpeak work without either fil
 | --- | --- |
 | ![RuHover in White](images/ruhover.png) | ![RuHover in Dark](images/ruhover-dark.png) |
 
-Screenshots use Wine 10 with a substitute system font. Use Play for the displayed
-inflection, Lemma for the headword, or Play beside the example. Dictionary
-pronunciation can be turned off separately from the global speech shortcut.
+Screenshots use Wine 10 with a substitute system font. A lemma is the
+dictionary form of a word. For example, **друзьями** has the dictionary
+form **друг**. When the two differ, the card shows a separate dictionary
+form row. Use **Play** beside the form or sentence you want to hear.
+Dictionary pronunciation can be turned off separately from the global speech shortcut.
 
 ## Testing website selections
 
@@ -81,7 +91,7 @@ history and syncing can then apply. Manual paste is handled by the Windows edit
 control. Do not select sensitive material. Provider metadata cannot identify
 every sensitive field.
 
-Only the current card and playback session keep text in memory, along with
+Open cards (including pins) and the playback session keep text in memory, along with
 in-flight worker buffers. A timed-out UI Automation call can keep a worker busy
 until its provider returns. Late results are discarded. Restart the experimental
 app if a provider remains stuck. Windows can restrict elevated apps, browsers
@@ -97,7 +107,7 @@ are passed through. Engines may ignore them or read both homographs alike.
 
 ## Verification
 
-Run `tests\check.cmd` from the repository root. It exercises simulated UI Automation providers, the starter and,
+Run `tests\check.cmd` from the repository root. It exercises Win32 cards, simulated speech and UI Automation providers, the starter and,
 if present at `src\RuKeyboard.dict`, the larger dictionary. For Linux cross-builds
 use the two Zig commands in src/build.cmd without the cmd error handler.
 Run the resulting x64 binaries with Wine. Development used Debian, Zig 0.13.0,
@@ -129,11 +139,17 @@ and 0.58 ms per large-file lookup. This excludes UI Automation and rendering.
 handwriting, Latin hints, mouse typing, stress key, held Backspace, hide/show,
 six fixed themes, feature settings and INI persistence, conflicting startup
 shortcut, missing voice, unsupported selection while hidden, manual lookup,
-alternative navigation, pin, Details, explicit copy, Escape and normal exit.
+alternative navigation, pin, example expansion, explicit copy, Escape and normal exit.
 The lookup harness covers Cyrillic case, decomposed ё, stress, punctuation,
 hyphens, ambiguous forms, empty/mixed/multiword input, invalid and missing files
 and unchanged clipboard sequence during lookups. The large-file test also
 checks five forms outside the starter.
+
+**Card and speech update** — 193,536 bytes. Under Wine, two pinned cards
+survived a third lookup, dragging moved the pins and player, and expanding
+and collapsing the example preserved both the window origin and button
+position. The automated test of the speech loop uses a simulated voice to
+check pause, resume, delay, repeats and cancellation without producing audio.
 
 **Still to verify on Windows 10 and 11** — Wine Notepad's provider returned
 unimplemented UI Automation properties and no Russian SAPI voice was installed.

@@ -94,6 +94,7 @@ typedef struct {
     Selection selection;
     Results *data;
     VoiceList voices;
+    SpeechProgress progress;
     LPCWSTR error;
     BOOL discarded;
 } Job;
@@ -124,7 +125,7 @@ static DWORD WINAPI run(void *param) {
         }
     } else
         job->error = speech_run(&job->prefs.speech, s->text, job->cancel,
-                                job->task == LIST ? &job->voices : NULL);
+                                job->task == LIST ? &job->voices : NULL, &job->progress);
     CoUninitialize();
     return 0;
 }
@@ -172,22 +173,40 @@ static void start(enum Task task, LPCWSTR text, Preferences prefs) {
     *slot = j;
     SetTimer(mainWindow, LEARN_TIMER, 30, NULL);
 }
+static void update_player(Job *j) {
+    if (!controller || !j || j->task != PLAY || j->discarded)
+        return;
+    int pass = InterlockedCompareExchange(&j->progress.pass, 0, 0);
+    BOOL paused = InterlockedCompareExchange(&j->progress.paused, 0, 0);
+    PlayerState state = paused     ? PLAYER_PAUSED
+                        : pass < 0 ? PLAYER_WAITING
+                        : pass     ? PLAYER_SPEAKING
+                                   : PLAYER_STARTING;
+    popup_player(NULL, state, abs(pass), j->prefs.speech.repeats);
+}
+void playback_pause(void) {
+    if (speaker && speaker->task == PLAY && !speaker->discarded) {
+        InterlockedXor(&speaker->progress.paused, 1);
+        update_player(speaker);
+    }
+}
 void playback_stop(void) {
     if (reader && reader->task == READ)
         cancel(reader);
-    if (speaker && speaker->task != LIST)
+    if (speaker && speaker->task != LIST) {
         cancel(speaker);
-    if (controller)
-        popup_player(NULL, FALSE);
+        if (controller && speaker->task == PLAY)
+            popup_player(NULL, PLAYER_STOPPED, 0, 0);
+    }
 }
 void pronounce(LPCWSTR text) {
     if (speaker) {
         playback_stop();
         return;
     }
-    if (controller)
-        popup_player(text, TRUE);
     start(PLAY, text, active);
+    if (speaker && controller)
+        popup_player(text, PLAYER_STARTING, 0, active.speech.repeats);
 }
 BOOL features_key(WPARAM key, BOOL recording) {
     if (key < 0x3100 || key > 0x3103)
@@ -231,9 +250,7 @@ static void read_aloud(LPCWSTR text) {
         return;
     }
     controller = active.controller;
-    if (controller)
-        popup_player(text, TRUE);
-    start(PLAY, text, active);
+    pronounce(text);
 }
 static void complete(Job **slot, HWND dialog) {
     Job *j = *slot;
@@ -249,8 +266,8 @@ static void complete(Job **slot, HWND dialog) {
     }
     *slot = NULL;
     Selection *s = &j->selection;
-    if (slot == &speaker && controller && j->task == PLAY)
-        popup_player(NULL, FALSE);
+    if (slot == &speaker && controller && j->task == PLAY && !j->discarded)
+        popup_player(NULL, j->error ? PLAYER_FAILED : PLAYER_FINISHED, 0, 0);
     if (!j->discarded &&
         (slot != &reader || j->task == MANUAL || !s->focus || selection_current(s))) {
         if (j->error) {
@@ -271,6 +288,7 @@ static void complete(Job **slot, HWND dialog) {
 }
 void features_tick(HWND dialog) {
     complete(&speaker, dialog);
+    update_player(speaker);
     complete(&reader, dialog);
     if (!reader && !speaker)
         KillTimer(mainWindow, LEARN_TIMER);
@@ -411,7 +429,7 @@ fail:
 BOOL features_save(void) {
     cancel(reader);
     cancel(speaker);
-    popup_close();
+    popup_settings(draft.enabled[0], draft.display);
     controller = FALSE;
     active = draft;
     BOOL ok = TRUE;

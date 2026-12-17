@@ -17,4 +17,15 @@ void popup_refresh(void);
 void popup_close(void);
 void popup_message(LPCWSTR msg);
 void popup_result(Results *data, LPCWSTR input, POINT point, LONG top, Display settings);
-void popup_player(LPCWSTR text, BOOL playing);
+typedef enum {
+    PLAYER_STARTING,
+    PLAYER_SPEAKING,
+    PLAYER_WAITING,
+    PLAYER_PAUSED,
+    PLAYER_STOPPED,
+    PLAYER_FINISHED,
+    PLAYER_FAILED
+} PlayerState;
+void playback_pause(void);
+void popup_settings(BOOL enabled, Display settings);
+void popup_player(LPCWSTR text, PlayerState state, int pass, int total);
