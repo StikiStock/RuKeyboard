@@ -4,39 +4,38 @@ This branch builds an experimental Windows x64 application. The stable release a
 its profile are separate. The original [keyboard guide](Guide.txt) still describes
 keyboard controls. Use the build instructions and filenames below for this branch.
 
-## Optional Silero voices
+## Optional Piper voice
 
-1. Close the keyboard. Extract both ZIPs into one short local path. Check that
-   `Silero\python.exe` and `Silero\v4_ru.pt` sit one folder below
-   `RuKeyboard-Experimental.exe`. No system Python or GPU is required.
-2. Open **Settings → Speech → Refresh**, select **Silero - Xenia** and press
-   **Test**. Allow several seconds for each new request. Test again to cancel
-   while busy. Other voices include Aidar, Baya, Kseniya and Eugene.
-3. Enable **RuSpeak**, then **Save**. Select Russian text and press **Ctrl+Alt+S**.
-   Automatic still uses Windows SAPI. To uninstall, select Automatic, save,
-   close the app and remove the Silero folder.
+1. Close the keyboard and extract both Windows x64 ZIPs into one local folder.
+   Check that `Piper\piper.exe` and `Piper\ru_RU-denis-medium.onnx` sit one
+   folder below `RuKeyboard-Experimental.exe`. No Python or GPU is required.
+2. Open **Settings → Speech → Refresh**, select **Piper - Denis** and press
+   **Test**. A second press while busy cancels. Enable **RuSpeak** and **Save**.
+3. Select a Russian phrase and press **Ctrl+Alt+S**. Automatic uses desktop
+   SAPI. Old Silero selections reset to Automatic on startup. You can remove
+   the old Silero folder after closing the previous build.
 
-The optional Windows x64 download is about 155 MiB. Allow 500 MiB for extraction.
-If inference fails, check the folder layout and install Microsoft's
-[Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-The model loads on the CPU for each request. Repeats reuse the generated audio.
-Rate also changes pitch. Try short Russian sentences first. Long passages are
-split into phrases and synthesis is limited to 180 seconds and 32 MiB of PCM.
-Check numbers, stress and mixed-language text by ear. Unsupported text may
-be skipped. The pack is executable software, so use a trusted source.
+The optional pack is about 78 MiB. If synthesis fails, check the folder layout
+and Microsoft's [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+Only use trusted packs. The native C keyboard launches the bundled Piper
+executable on first use. Its CPU model stays in memory between requests until
+the keyboard exits or synthesis is interrupted. Exit the keyboard to unload
+the pack before removing or replacing it.
 
-The [Silero Team's v4_ru](https://github.com/snakers4/silero-models) model is
-licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
-for noncommercial use. See Silero/NOTICE.txt and Silero/Silero-LICENSE.txt.
-The C keyboard runs independently of the pack. Only selecting a Silero voice
-launches the bundled Python and CPU PyTorch helper. Text and audio pass through
-an anonymous memory mapping. No speech service or online model download is
-used during playback.
+Text and 22,050 Hz mono audio pass through private Windows pipes. Piper runs
+offline. Repeats reuse the generated audio. Rate also changes pitch. Short
+phrases work best. Playback waits for the entire selection to render, up to
+32 MiB of audio. Each chunk has a 60-second timeout. Check stress, names,
+numbers and mixed-language text by ear.
 
-To build the pack separately, run `python voice/build.py cache` from the
-repository root with Python 3.11+. This fetches hash-pinned dependencies and
-writes `Silero-RU-x64.zip`. For an inference test, extract that ZIP inside
-`tests` before running `tests\check.cmd`. Without it the test checks missing-pack handling.
+The [Denis model card](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/denis/medium/MODEL_CARD)
+lists a CC0 dataset. See Piper/NOTICE.txt for credits and config changes.
+To rebuild, run `python voice/build.py cache` from the repository root with
+Python 3.11+. This fetches hash-pinned dependencies and writes
+`Piper-RU-x64.zip` and `Piper-Sources.zip`. Keep the source archive available
+alongside the pack. Extract the pack inside `tests` before running
+`tests\check.cmd` to test synthesis, process reuse and cancellation.
+Without the pack the test checks missing-pack handling.
 
 ## Try it
 
@@ -57,7 +56,7 @@ writes `Silero-RU-x64.zip`. For an inference test, extract that ZIP inside
    **Enter Russian text…**. Type with the on-screen keyboard or paste text
    yourself. This dialog takes focus. It also works when UI Automation fails.
 4. In Settings → Speech choose **Refresh** to list installed Russian desktop
-   SAPI voices and any optional Silero voices. Test a voice, enable **RuSpeak**, then Save. Select a phrase
+   SAPI voices and the optional Piper voice. Test a voice, enable **RuSpeak**, then Save. Select a phrase
    and press **Ctrl+Alt+S**. Press again to cancel. Both global shortcuts work
    with the keyboard hidden. Use Ctrl or Alt in custom learning shortcuts.
 5. Drag the RuSpeak label to move the playback controls. The status shows
