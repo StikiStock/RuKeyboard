@@ -46,7 +46,8 @@ Click the keyboard icon in the top bar or press Ctrl+Alt+R. The
 button changes from Off to RU. Press it again to return to normal input.
 To change the global shortcut, open Settings > Keyboard, click the shortcut
 field, press a combination and Save. Clear and Save disables the shortcut.
-If the default is already reserved, use the button to enable the mode.
+Hover over the button to see the active shortcut. If the shortcut is
+cleared or unavailable, use the button to enable the mode.
 
 On a US QWERTY keyboard, each row below shows physical positions followed
 by Standard and Phonetic output. Try ghbdtn (Standard) or privet (Phonetic)
@@ -170,13 +171,20 @@ Rebuild on Windows
    The first build can take several minutes while Zig populates its cache.
    Only the EXE is needed on the destination computer.
 
-Cross-compilation from Linux also works. Run the two zig commands from
-build.cmd in src, omitting the Windows error handler after the rc command.
+For an isolated development build, run build.cmd test. RuKeyboardTest.exe
+uses RuKeyboardTest.ini, a separate startup value and a separate instance
+name. It skips legacy migration. Exit the normal app first to avoid global
+shortcut conflicts. Disable test startup before deleting the test copy.
+
+Cross-compilation from Linux also works. From src, use the two Zig
+commands in build.cmd without the Windows error handler. Omit %flags%
+and use RuKeyboard for %name%, or use -DRK_TEST in both commands and
+RuKeyboardTest for %name%.
 All three ICO resources are included. Each comes from src/logo.svg.
 The keyboard, Settings and tray use a dark or pale letter for contrast.
 The Explorer icon has a fine outline to work on different backgrounds.
 To regenerate the ICO files, install Node.js and Inkscape and run
-node make-icon.js from src. The palette and settings cog are drawn
+node make-icon.js from src. The palette, settings cog and Backspace icon are drawn
 directly by the app with the same anti-aliasing routine.
 
 Handwritten font

@@ -5,7 +5,7 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 154.5 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 154 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
   <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -91,7 +91,7 @@ cd src
 build.cmd
 ```
 
-The build produces `src\RuKeyboard.exe`. The C source uses the Win32 API. Icons, manifest, and font are embedded at build time. See the [build notes](docs/Guide.txt) for optional asset regeneration.
+The build produces `src\RuKeyboard.exe`. Use `build.cmd test` for a separate `RuKeyboardTest.exe` and INI. Exit the stable copy first to avoid shortcut conflicts. The C source uses the Win32 API. Icons, manifest, and font are embedded at build time. See the [build notes](docs/Guide.txt) for optional asset regeneration.
 
 ## Credits
 
