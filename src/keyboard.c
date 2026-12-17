@@ -773,7 +773,8 @@ static HHOOK physicalHook;
 static BOOL physicalWanted, hardwareShift, hardwareCaps, backHeld;
 static DWORD lastAccentTime;
 static HWND accentFocus;
-static BOOL held[64];
+enum { RELEASED, TRANSLATED, FORWARDED };
+static BYTE routes[64];
 static DWORD highlightUntil[64];
 enum { PHYSICAL_FEEDBACK = WM_APP + 10, LIGHT_TIMER = 7 };
 static BOOL upperCase(void) { return (caps ^ hardwareCaps) != (shift || hardwareShift); }
@@ -812,31 +813,42 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
         backHeld = FALSE;
     if (key->flags & LLKHF_EXTENDED)
         return CallNextHookEx(NULL, code, event, data);
-    if (scan < 64 && up && held[scan]) {
-        held[scan] = FALSE;
+    if (!scan || scan >= ARRAYSIZE(routes))
+        return CallNextHookEx(NULL, code, event, data);
+    if (up) {
+        BYTE route = routes[scan];
+        routes[scan] = RELEASED;
+        if (route != TRANSLATED)
+            return CallNextHookEx(NULL, code, event, data);
         PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, 0);
         return 1;
     }
+    // Once a real down reaches Windows, let its repeats and release through,
+    // even if Ctrl, Alt, Win or the foreground window changes mid-press.
+    if (routes[scan] == FORWARDED)
+        return CallNextHookEx(NULL, code, event, data);
     int shiftFlag = hardwareShift ? HOTKEYF_SHIFT : 0;
     BOOL showChord =
         registered && vk == LOBYTE(shortcut) && (HIBYTE(shortcut) & ~HOTKEYF_EXT) == shiftFlag;
     BOOL modeChord =
         modeId && vk == LOBYTE(modeKey) && (HIBYTE(modeKey) & ~HOTKEYF_EXT) == shiftFlag;
-    if (up || skip || bypassModifiers() || (key->flags & LLKHF_ALTDOWN) || showChord || modeChord)
-        return CallNextHookEx(NULL, code, event, data);
+    BOOL bypass = skip || bypassModifiers() || (key->flags & LLKHF_ALTDOWN) ||
+                  showChord || modeChord;
     if (vk == VK_SPACE || vk == VK_BACK || vk == VK_RETURN) {
+        if (bypass)
+            return CallNextHookEx(NULL, code, event, data);
         int sound = vk == VK_BACK ? (backHeld ? 3 : 2) : 1;
         if (vk == VK_BACK)
             backHeld = TRUE;
         PostMessageW(mainWin, PHYSICAL_FEEDBACK, scan, sound);
         return CallNextHookEx(NULL, code, event, data);
     }
-    if (!scan || scan >= 64)
-        return CallNextHookEx(NULL, code, event, data);
     for (int r = 0; r < 3; r++)
         for (int c = 0; scans[r][c]; c++) {
             if (scans[r][c] != scan)
                 continue;
+            if (bypass)
+                goto forward;
             WCHAR letter[2] = {activeLayout()->letters[rowStart[r] + c], 0};
             if (upperCase())
                 CharUpperBuffW(letter, 1);
@@ -846,13 +858,21 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
             pair[0].ki.dwFlags = KEYEVENTF_UNICODE;
             pair[1] = pair[0];
             pair[1].ki.dwFlags |= KEYEVENTF_KEYUP;
-            if (SendInput(2, pair, sizeof(INPUT)) == 0)
-                return CallNextHookEx(NULL, code, event, data);
+            UINT sent = SendInput(2, pair, sizeof(INPUT));
+            if (!sent)
+                goto forward;
+            if (sent == 1)
+                SendInput(1, pair + 1, sizeof(INPUT));
             accentFocus = NULL;
-            held[scan] = TRUE;
+            routes[scan] = TRANSLATED;
             shift = FALSE;
             PostMessageW(mainWin, PHYSICAL_FEEDBACK, scan, 1);
             return 1;
+        forward:
+            if (routes[scan] == TRANSLATED)
+                PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, 0);
+            routes[scan] = FORWARDED;
+            return CallNextHookEx(NULL, code, event, data);
         }
     return CallNextHookEx(NULL, code, event, data);
 }
@@ -861,7 +881,7 @@ static void suspendPhysical(void) {
         UnhookWindowsHookEx(physicalHook);
     physicalHook = NULL;
     hardwareShift = hardwareCaps = backHeld = FALSE;
-    ZeroMemory(held, sizeof(held));
+    ZeroMemory(routes, sizeof(routes));
     ZeroMemory(highlightUntil, sizeof(highlightUntil));
     KillTimer(mainWin, LIGHT_TIMER);
 }
@@ -1164,7 +1184,7 @@ static void press(Key k) {
     if (!target || target == mainWin || target == dialog || target != clickWindow ||
         focusedControl() != clickFocus)
         return;
-    if ((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU)) & 0x8000)
+    if (bypassModifiers())
         return;
     if (k.action == STRESS && clickFocus && accentFocus == clickFocus &&
         GetTickCount() - lastAccentTime < GetDoubleClickTime())
@@ -1605,7 +1625,7 @@ static void paint(HWND h) {
                       (k.action == SHIFT && (shift || hardwareShift)) ||
                       (k.action == PHYSICAL && physicalHook) ||
                       (physicalHook && k.scan &&
-                       (held[k.scan] || (highlightUntil[k.scan] &&
+                       (routes[k.scan] == TRANSLATED || (highlightUntil[k.scan] &&
                                          (LONG)(highlightUntil[k.scan] - GetTickCount()) > 0)));
         COLORREF bg = active ? p->selected : p->base, fg = active ? p->accent : p->ink;
         if (!top) {
@@ -1731,7 +1751,7 @@ static void startBackspace(HWND h) {
     HWND focused = focusedControl();
     if (target != clickWindow || focused != clickFocus)
         return;
-    if ((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU)) & 0x8000)
+    if (bypassModifiers())
         return;
     accentFocus = NULL;
     if (!sendKey(VK_BACK, 0, FALSE))
@@ -1759,7 +1779,7 @@ static void repeatBackspace(HWND h) {
         !(GetAsyncKeyState(primary) & 0x8000) || !GetCursorPos(&pt) || WindowFromPoint(pt) != h ||
         !ScreenToClient(h, &pt) || hit(pt) != down || border(h, pt) ||
         GetForegroundWindow() != repeatTarget || focusedControl() != repeatFocus ||
-        (GetAsyncKeyState(VK_CONTROL) & 0x8000) || (GetAsyncKeyState(VK_MENU) & 0x8000)) {
+        bypassModifiers()) {
         stopBackspace(h);
         return;
     }
@@ -2068,6 +2088,8 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 setPhysical(!physicalWanted);
             return 0;
         }
+        if (!registered || wp != shortcut)
+            return 0;
         if (dialog && recording)
             showKey(dialog, shortcut);
         else if (!dialog || IsWindowEnabled(dialog))
@@ -2202,7 +2224,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     refreshIcons(mainWin);
     lstrcpyW(tray.szTip, TITLE);
     addTray();
-    shortcut = (WORD)readInt(L"Shortcut", DEFAULT_KEY);
+    int savedKey = readInt(L"Shortcut", DEFAULT_KEY);
+    shortcut = (savedKey & ~0x1fff) || !LOBYTE(savedKey) || modifier(LOBYTE(savedKey))
+                   ? DEFAULT_KEY : (WORD)savedKey;
     if (!bindKey(shortcut)) {
         warn(mainWin, L"Shortcut unavailable. Choose a different combination in Settings.");
     }
