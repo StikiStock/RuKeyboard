@@ -11,7 +11,7 @@ for (const [name, color] of Object.entries(themes)) {
     choices.querySelector('[aria-pressed=true]').setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-pressed', 'true');
     preview.src = 'images/' + name.toLowerCase() + '.png';
-    preview.alt = 'RuKeyboard in ' + name + ' with the Standard Russian layout';
+    preview.alt = 'RuKeyboard in ' + name + ' in Bind mode with Phonetic selected and P highlighting п';
     document.querySelector('#theme').value = name;
   };
   choices.append(button);
