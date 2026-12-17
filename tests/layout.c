@@ -16,7 +16,7 @@ static BOOL writeInt(LPCWSTR key, int n) {
 
 static void roundTrip(Arrangement layout) {
     mapping = (LayoutState){CUSTOM, TRUE, layout};
-    assert(saveLayout());
+    assert(saveLayout(ini));
     ZeroMemory(&mapping, sizeof(mapping));
     loadLayout();
     assert(!damagedLayout && mapping.selected == CUSTOM && mapping.hasCustom);
@@ -40,7 +40,7 @@ int main(void) {
     }
     savedMapping = mapping;
     mapping.selected = STANDARD;
-    assert(saveLayout());
+    assert(saveLayout(ini));
     loadLayout();
     assert(mapping.selected == STANDARD && mapping.hasCustom);
     assert(!lstrcmpW(mapping.custom.letters, savedMapping.custom.letters));
@@ -64,7 +64,7 @@ int main(void) {
     loadLayout();
     assert(damagedLayout && !mapping.hasCustom && mapping.selected == STANDARD);
     savedMapping = mapping;
-    assert(saveLayout());
+    assert(saveLayout(ini));
     GetPrivateProfileStringW(L"Keyboard", L"CustomV1", L"", check, ARRAYSIZE(check), ini);
     assert(!lstrcmpW(check, value) && readInt(L"Other", 0) == 1);
     assert(DeleteFileW(ini));

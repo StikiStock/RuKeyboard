@@ -88,10 +88,13 @@ static void warn(HWND h, LPCWSTR msg) {
 static int readInt(LPCWSTR key, int def) {
     return (int)GetPrivateProfileIntW(L"Keyboard", key, def, ini);
 }
-static BOOL writeInt(LPCWSTR key, int v) {
+static BOOL writeProfileInt(LPCWSTR path, LPCWSTR key, int v) {
     WCHAR buf[24];
     wsprintfW(buf, L"%d", v);
-    return WritePrivateProfileStringW(L"Keyboard", key, buf, ini);
+    return WritePrivateProfileStringW(L"Keyboard", key, buf, path);
+}
+static BOOL writeInt(LPCWSTR key, int v) {
+    return writeProfileInt(ini, key, v);
 }
 static void saveRect(void) {
     RECT r;
@@ -528,6 +531,91 @@ static void positionDialog(HWND h) {
                  limit(y, m.rcWork.top, m.rcWork.bottom - ht), 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
+// Keep the original file intact until the complete draft is writable. Using
+// the same directory permits a single rename and preserves unrelated INI keys.
+static BOOL stageSettings(WCHAR *path, WORD show, WORD mode) {
+    WCHAR folder[MAX_PATH];
+    lstrcpyW(folder, ini);
+    *(wcsrchr(folder, L'\\') + 1) = 0;
+    if (!GetTempFileNameW(folder, L"rkb", 0, path))
+        return FALSE;
+    const struct { LPCWSTR name; int value; } values[] = {
+        {L"Opacity", options.opacity}, {L"Sounds", options.sounds},
+        {L"Hover", options.opaqueHover}, {L"LetterSize", options.zoom},
+        {L"Hints", options.hints}, {L"Snap", options.snap}, {L"LockMove", options.lockMove},
+        {L"LockSize", options.lockSize}, {L"Shortcut", show}, {L"ModeKey", mode},
+        {L"Theme", theme}, {L"Font", fontIds[face]}, {L"Bold", bold}, {L"Corners", corners}
+    };
+    BOOL ok = CopyFileW(ini, path, FALSE);
+    for (int i = 0; ok && i < ARRAYSIZE(values); i++)
+        ok = writeProfileInt(path, values[i].name, values[i].value);
+    if (ok && saveLayout(path)) {
+        WritePrivateProfileStringW(NULL, NULL, NULL, path);
+        return TRUE;
+    }
+    DeleteFileW(path);
+    return FALSE;
+}
+static BOOL assignShortcuts(WORD show, WORD mode) {
+    // Release the show chord first only when the mode shortcut needs it.
+    if (registered && mode && (mode & ~0x800) == (shortcut & ~0x800)) {
+        UnregisterHotKey(mainWin, shortcut);
+        registered = FALSE;
+    }
+    return setModeKey(mode) && ((registered && shortcut == show) || bindKey(show));
+}
+static BOOL commitSettings(HWND h, WORD show, WORD mode) {
+    WCHAR path[MAX_PATH], previous[MAX_PATH + 20];
+    BOOL enable = IsDlgButtonChecked(h, 203) == BST_CHECKED;
+    BOOL changeStartup = enable != startup();
+    DWORD size = sizeof(previous);
+    LSTATUS status = ERROR_FILE_NOT_FOUND;
+    if (changeStartup) {
+        status = RegGetValueW(HKEY_CURRENT_USER, RUN, TITLE, RRF_RT_REG_SZ,
+                              NULL, previous, &size);
+        if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND) {
+            warn(h, L"Could not read the startup setting. No changes were saved.");
+            return FALSE;
+        }
+    }
+    if (!stageSettings(path, show, mode)) {
+        warn(h, L"Could not prepare the settings file. Check folder permissions and free space.");
+        return FALSE;
+    }
+    WORD old = shortcut, oldMode = modeKey;
+    BOOL hadKey = registered;
+    LPCWSTR error;
+    if (!assignShortcuts(show, mode))
+        error = L"A shortcut is unavailable. Choose a different combination.";
+    else if (changeStartup && !setStartup(enable))
+        error = L"Windows could not change the startup setting.";
+    else if (!MoveFileExW(path, ini, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        error = L"Could not replace the settings file. Check permissions and try again.";
+        if (changeStartup) {
+            LSTATUS restored = status == ERROR_SUCCESS
+                ? RegSetKeyValueW(HKEY_CURRENT_USER, RUN, TITLE, REG_SZ, previous, size)
+                : RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, TITLE);
+            if (restored != ERROR_SUCCESS)
+                error = L"Save failed. Check the startup entry before retrying.";
+        }
+    } else {
+        if (customChanged())
+            damagedLayout = FALSE;
+        updateTips(mainWin);
+        return TRUE;
+    }
+    DeleteFileW(path);
+    if (registered && (!hadKey || shortcut != old)) {
+        UnregisterHotKey(mainWin, shortcut);
+        registered = FALSE;
+    }
+    shortcut = old;
+    if (!setModeKey(oldMode) || (hadKey && !registered && !bindKey(old)))
+        error = L"Save failed and a previous shortcut is unavailable. Check both shortcuts.";
+    updateTips(mainWin);
+    warn(h, error);
+    return FALSE;
+}
 static void finishSettings(HWND h, BOOL save) {
     if (!save) {
         options = previousOptions;
@@ -674,7 +762,6 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     return TRUE;
             }
             WORD nextMode = (WORD)SendDlgItemMessageW(h, 234, HKM_GETHOTKEY, 0, 0);
-            WORD oldMode = modeKey;
             if (nextMode && (nextMode & ~0x800) == (k & ~0x800)) {
                 warn(h, L"Use different shortcuts for showing the keyboard and toggling physical "
                         L"typing.");
@@ -687,42 +774,9 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     L"This global shortcut can block normal typing in other apps. Use it anyway?",
                     TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
                 return TRUE;
-            if (!setModeKey(nextMode)) {
-                warn(h, L"Physical keyboard shortcut unavailable. Choose another combination or "
-                        L"Clear it.");
-                return TRUE;
-            }
-            WORD old = shortcut;
-            BOOL hadKey = registered;
-            if ((!registered || k != shortcut) && !bindKey(k)) {
-                setModeKey(oldMode);
-                warn(h, L"Windows could not register that shortcut. It may be reserved or in use. "
-                        L"Choose another key.");
-                return TRUE;
-            }
-            if (!setStartup(IsDlgButtonChecked(h, 203) == BST_CHECKED)) {
-                if (k != old || !hadKey) {
-                    UnregisterHotKey(mainWin, k);
-                    registered = FALSE;
-                    shortcut = old;
-                    if (hadKey)
-                        bindKey(old);
-                }
-                setModeKey(oldMode);
-                warn(h, L"Windows could not change the startup setting.");
-                return TRUE;
-            }
             preview(h);
-            updateTips(mainWin);
-            if (!writeInt(L"Opacity", options.opacity) || !writeInt(L"Sounds", options.sounds) ||
-                !writeInt(L"Hover", options.opaqueHover) ||
-                !writeInt(L"LetterSize", options.zoom) || !writeInt(L"Hints", options.hints) ||
-                !writeInt(L"Snap", options.snap) || !writeInt(L"LockMove", options.lockMove) ||
-                !writeInt(L"LockSize", options.lockSize) || !writeInt(L"Shortcut", k) ||
-                !writeInt(L"ModeKey", modeKey) || !writeInt(L"Theme", theme) ||
-                !writeInt(L"Font", fontIds[face]) || !writeInt(L"Bold", bold) ||
-                !writeInt(L"Corners", corners) || !saveLayout())
-                warn(h, L"Unable to save settings. Move the program to a writable folder.");
+            if (!commitSettings(h, k, nextMode))
+                return TRUE;
             finishSettings(h, TRUE);
             return TRUE;
         }
