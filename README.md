@@ -5,8 +5,8 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 154 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
-  <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 161.5 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="https://stikistock.github.io/RuKeyboard/">Website</a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
     <img src="docs/images/light.png" alt="RuKeyboard with the standard Russian ЙЦУКЕН layout, punctuation and stress key" width="676">
@@ -21,7 +21,7 @@
 
 Try typing **молоко** and clicking **Ударение** after the last vowel. You’ll get **молоко́**. The stress mark is a combining acute accent, so its placement depends on the destination font.
 
-## Type with your physical keyboard
+## Use Bind mode with your physical keyboard
 
 Keep Windows set to English. Click the keyboard button in the top bar or press **Ctrl+Alt+R**. When the button reads **RU**, use the small Latin letters as a guide. Each key lights up as you press it.
 
@@ -35,7 +35,9 @@ Try typing `ghbdtn` on the standard layout to get **привет**. On the phone
 
 ## Choose a layout
 
-**Standard** follows the Russian ЙЦУКЕН keyboard. **Phonetic** places Russian letters near their QWERTY equivalents. Choose **Settings → Keyboard → Latin key hints** to show hints on the phonetic layout, on both layouts, or neither. Enabled hints remain visible at every window size.
+**Standard** follows the Russian ЙЦУКЕН keyboard. **Phonetic** places Russian letters near their QWERTY equivalents. Choose **Settings → Keyboard → Latin key hints** to show hints on the phonetic layout, on all layouts, or never. Enabled hints remain visible at every window size.
+
+**Custom** is available in this development build. Open **Settings → Keyboard → Customize** and click two letters or drag one onto another to swap them. Choose **Use layout**, then **Save**. [See the editor](docs/review/editor-final.png).
 
 | Phonetic with Latin hints | Handwritten letters |
 | :---: | :---: |
@@ -63,7 +65,7 @@ Choose from six themes or follow Windows. Set opacity from 20% to 100% and enabl
 
 RuKeyboard runs from a single executable. It uses Windows Unicode input and leaves the clipboard untouched. It works offline without a Russian language pack or a separate runtime.
 
-Settings live in `RuKeyboard.ini` beside the executable, or in `%LOCALAPPDATA%` if the folder is read-only. **Launch on startup** is optional. Disable it before moving the executable.
+Settings live in `RuKeyboard.ini` beside the executable, or in `%LOCALAPPDATA%` if the folder is read-only. **View latest release** in General opens GitHub in your browser only when clicked. **Launch on startup** is optional. Disable it before moving the executable.
 
 **Upgrading from RussianKeyboard?** Exit the previous version from the tray, then run RuKeyboard in the same folder. It imports your existing settings on first launch.
 
