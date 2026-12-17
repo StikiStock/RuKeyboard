@@ -1,4 +1,13 @@
 #include <windows.h>
+#ifdef RK_TEST
+#define APP_NAME "RuKeyboardTest"
+#define APP_DIALOG "RuKeyboardTest settings"
+#define APP_FILE "RuKeyboardTest.exe"
+#else
+#define APP_NAME "RuKeyboard"
+#define APP_DIALOG "RuKeyboard settings"
+#define APP_FILE "RuKeyboard.exe"
+#endif
 1 ICON "keyboard.ico"
 2 ICON "light.ico"
 3 ICON "dark.ico"
@@ -7,7 +16,7 @@
 101 DIALOGEX 0,0,240,201
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_TOPMOST
-CAPTION "RuKeyboard settings"
+CAPTION APP_DIALOG
 FONT 9,"Segoe UI"
 BEGIN
  CONTROL "",200,"SysTabControl32", WS_TABSTOP | 0x400 | 0x2000,9,8,222,16
@@ -59,11 +68,11 @@ BEGIN
  BEGIN
   BLOCK "040904B0"
   BEGIN
-   VALUE "FileDescription", "RuKeyboard"
+   VALUE "FileDescription", APP_NAME
    VALUE "FileVersion", "1.3.1.0"
-   VALUE "InternalName", "RuKeyboard"
-   VALUE "OriginalFilename", "RuKeyboard.exe"
-   VALUE "ProductName", "RuKeyboard"
+   VALUE "InternalName", APP_NAME
+   VALUE "OriginalFilename", APP_FILE
+   VALUE "ProductName", APP_NAME
    VALUE "ProductVersion", "1.3.1.0"
   END
  END

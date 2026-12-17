@@ -11,8 +11,12 @@
 
 #define TRAY (WM_APP + 1)
 #define DEFAULT_KEY MAKEWORD('K', HOTKEYF_CONTROL | HOTKEYF_ALT)
-#define CLASS L"RuKeyboard.Floating.1"
+#ifdef RK_TEST
+#define TITLE L"RuKeyboardTest"
+#else
 #define TITLE L"RuKeyboard"
+#endif
+#define CLASS TITLE L".Floating.1"
 #define RUN L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define WHITE RGB(255, 255, 255)
 enum { LETTER, CAPS, SHIFT, BACK, ENTER, SPACE, STRESS, THEME, SETTINGS, HIDE, QUIT, PHYSICAL };
@@ -144,6 +148,7 @@ static BOOL setStartup(BOOL enable) {
 // Upgrade a portable installation without replacing an existing RuKeyboard profile.
 #define LEGACY_NAME L"RussianKeyboard"
 static BOOL openProfile(void) {
+#ifndef RK_TEST
     WCHAR old[MAX_PATH];
     lstrcpyW(old, ini);
     lstrcpyW(wcsrchr(old, L'\\') + 1, LEGACY_NAME L".ini");
@@ -151,8 +156,10 @@ static BOOL openProfile(void) {
         GetLastError() == ERROR_FILE_NOT_FOUND &&
         GetFileAttributesW(old) != INVALID_FILE_ATTRIBUTES && !CopyFileW(old, ini, TRUE))
         return FALSE;
+#endif
     return writeInt(L"Version", 1);
 }
+#ifndef RK_TEST
 static void upgradeStartup(void) {
     WCHAR old[MAX_PATH], expected[MAX_PATH + 20], value[MAX_PATH + 20];
     DWORD bytes = sizeof(value);
@@ -178,6 +185,7 @@ static void upgradeStartup(void) {
     if (setStartup(TRUE) && RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, LEGACY_NAME))
         warn(NULL, L"Windows could not remove the previous startup entry.");
 }
+#endif
 // Read only events delivered to the shortcut button while it is recording.
 static BOOL modifier(int key) {
     return key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN ||
@@ -2045,11 +2053,13 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     instance = inst;
+#ifndef RK_TEST
     if (FindWindowW(LEGACY_NAME L".Floating.1", NULL)) {
         warn(NULL, L"Exit the previous keyboard from the tray before starting RuKeyboard.");
         return 0;
     }
-    HANDLE mutex = CreateMutexW(NULL, FALSE, L"Local\\RuKeyboard.Single.1");
+#endif
+    HANDLE mutex = CreateMutexW(NULL, FALSE, L"Local\\" TITLE L".Single.1");
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND other = FindWindowW(CLASS, NULL);
         if (other)
@@ -2065,16 +2075,18 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     }
     wsprintfW(command, L"\"%s\" /tray", exe);
     lstrcpyW(ini, exe);
-    lstrcpyW(wcsrchr(ini, L'\\') + 1, L"RuKeyboard.ini");
+    lstrcpyW(wcsrchr(ini, L'\\') + 1, TITLE L".ini");
     if (!openProfile()) {
         WCHAR folder[MAX_PATH];
         if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, folder)) &&
             lstrlenW(folder) < MAX_PATH - 24)
-            wsprintfW(ini, L"%s\\RuKeyboard.ini", folder);
+            wsprintfW(ini, L"%s\\" TITLE L".ini", folder);
         if (!openProfile())
             warn(NULL, L"Settings cannot be saved here.");
     }
+#ifndef RK_TEST
     upgradeStartup();
+#endif
     corners = limit(readInt(L"Corners", 2), 0, 2);
     checkSystemTheme();
     options = (Options){limit(readInt(L"Opacity", 100), MIN_OPACITY, 100),
