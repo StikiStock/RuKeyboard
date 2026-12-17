@@ -53,7 +53,7 @@ static BOOL customChanged(void) {
     return mapping.hasCustom && (!savedMapping.hasCustom ||
         lstrcmpW(mapping.custom.letters, savedMapping.custom.letters));
 }
-static BOOL saveLayout(void) {
+static BOOL saveLayout(LPCWSTR path) {
     if (customChanged()) {
         WCHAR value[LETTER_COUNT * 2 + 1] = {0}, check[LETTER_COUNT * 2 + 2];
         for (int i = 0; i < LETTER_COUNT; i++) {
@@ -66,13 +66,14 @@ static BOOL saveLayout(void) {
         }
         Arrangement validated;
         if (!decodeLayout(value, &validated) ||
-            !WritePrivateProfileStringW(L"Keyboard", L"CustomV1", value, ini))
+            !WritePrivateProfileStringW(L"Keyboard", L"CustomV1", value, path))
             return FALSE;
-        GetPrivateProfileStringW(L"Keyboard", L"CustomV1", L"", check, ARRAYSIZE(check), ini);
+        GetPrivateProfileStringW(L"Keyboard", L"CustomV1", L"", check, ARRAYSIZE(check), path);
         if (lstrcmpW(value, check))
             return FALSE;
-        damagedLayout = FALSE;
     }
-    return writeInt(L"Phonetic", mapping.selected == PHONETIC) &&
-           writeInt(L"UseCustom", mapping.selected == CUSTOM);
+    return WritePrivateProfileStringW(L"Keyboard", L"Phonetic",
+                                      mapping.selected == PHONETIC ? L"1" : L"0", path) &&
+           WritePrivateProfileStringW(L"Keyboard", L"UseCustom",
+                                      mapping.selected == CUSTOM ? L"1" : L"0", path);
 }
