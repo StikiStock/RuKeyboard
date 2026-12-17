@@ -5,7 +5,7 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 161.5 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 164 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
   <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="https://stikistock.github.io/RuKeyboard/">Website</a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -37,7 +37,7 @@ Try typing `ghbdtn` on the standard layout to get **привет**. On the phone
 
 **Standard** follows the Russian ЙЦУКЕН keyboard. **Phonetic** places Russian letters near their QWERTY equivalents. Choose **Settings → Keyboard → Latin key hints** to show hints on the phonetic layout, on all layouts, or never. Enabled hints remain visible at every window size.
 
-**Custom** is available in this development build. Open **Settings → Keyboard → Customize** and click two letters or drag one onto another to swap them. Choose **Use layout**, then **Save**. [See the editor](docs/review/editor-final.png).
+**Custom** is available in this development build. Open **Settings → Keyboard → Customize** and click two letters or drag one onto another to swap them. Undo with **Ctrl+Z** and redo with **Ctrl+Y**. Choose **Use layout**, then **Save**. [See the editor](docs/review/editor-m3.png).
 
 | Phonetic with Latin hints | Handwritten letters |
 | :---: | :---: |
