@@ -78,6 +78,8 @@ void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
         wcscpy(active.file, defaultPath);
     Speech *s = &active.speech;
     GetPrivateProfileStringW(section[1], L"Voice", L"", s->voice.name, 128, profile);
+    if (!wcsncmp(s->voice.name, L"Silero - ", 9))
+        s->voice.name[0] = 0;
     s->rate = read_value(1, L"Rate", 0, -10, 10);
     s->volume = read_value(1, L"Volume", 80, 0, 100);
     s->repeats = read_value(1, L"RepeatCount", 1, 1, 20);

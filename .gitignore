@@ -6,6 +6,6 @@
 /tests/*.exe
 __pycache__/
 
-/tests/Silero/
+/tests/Piper/
 /cache/
-/Silero-RU-x64.zip
+/Piper-RU-x64.zip

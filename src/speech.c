@@ -120,10 +120,10 @@ done:
 
 LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
                    SpeechProgress *progress) {
-    if (!list && !wcsncmp(config->voice.name, L"Silero - ", 9))
-        return silero_run(config, text, cancel, progress);
+    if (!list && !wcsncmp(config->voice.name, L"Piper - ", 8))
+        return piper_run(config, text, cancel, progress);
     if (list)
-        silero_list(list);
+        piper_list(list);
     LPCWSTR error = sapi_run(config, text, cancel, list, progress);
     return list && list->count ? NULL : error;
 }
