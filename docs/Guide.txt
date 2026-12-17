@@ -12,6 +12,11 @@ changes, then Save to keep them or Cancel to revert. Hide and show the
 keyboard without losing the open dialog or pending edits. Exit discards
 unsaved changes. Reset defaults is a preview until you click Save.
 
+Settings saves through a temporary copy beside the INI. If another program
+has locked the settings file, close it and click Save again. If the folder
+cannot create or rename files, move the app and INI to a writable folder.
+Changes made immediately through the tray or by dragging are separate.
+
 Appearance
 ----------
 Left-click the palette to cycle through White, Ivory, Mist, Slate,
@@ -35,18 +40,43 @@ controls its font. An old Tahoma preference reverts to Segoe UI.
 
 Keyboard
 --------
-Choose Standard (ЙЦУКЕН) or Phonetic (QWERTY). Both layouts work without
+Choose Standard (ЙЦУКЕН), Phonetic (QWERTY) or Custom. All work without
 installing Russian in Windows. Choose when to display Latin hints in
 Settings > Keyboard. Enabled hints stay visible at every window size.
 Physical mode always shows hints, even when your preference is Off.
 
-Physical keyboard mode
-----------------------
-Click the keyboard icon next to the shortcut or press Ctrl+Alt+R. The
+Custom layout
+-------------
+Select a preset in Settings > Keyboard, then click Customize to start your
+first layout. Choosing Custom for the first time also opens the editor.
+Once a layout exists, Edit custom opens it from any preset.
+
+* Click two letters to swap them or drag one onto another. The small
+  labels show US key positions. Only the 33 Russian letters can move.
+* Use arrow keys between letters and Space or Enter to select. Escape
+  clears a selection on the grid. Tab moves between groups of controls.
+* Use Standard and Use Phonetic copy a preset. Undo and Redo include
+  these changes. Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. History
+  is limited to 32 changes in this editing session. A solid underline marks
+  the selection. A dotted border marks keyboard focus.
+* The normal keyboard and physical remapping pause while editing.
+  Use layout previews the arrangement in Settings. Cancel in the editor
+  discards its draft. Save in Settings keeps changes. Cancel in Settings
+  restores the original arrangement and selection.
+
+Switching layouts or resetting defaults keeps the custom arrangement.
+Reset defaults selects Standard. If the stored arrangement is unreadable,
+RuKeyboard warns you and avoids using it. Back up the INI before replacing
+it. A newer layout may not be recognized by older builds.
+
+Physical keyboard mode (Bind mode)
+----------------------------------
+Click the keyboard icon in the top bar or press Ctrl+Alt+R. The
 button changes from Off to RU. Press it again to return to normal input.
 To change the global shortcut, open Settings > Keyboard, click the shortcut
 field, press a combination and Save. Clear and Save disables the shortcut.
-If the default is already reserved, use the button to enable the mode.
+Hover over the button to see the active shortcut. If the shortcut is
+cleared or unavailable, use the button to enable the mode.
 
 On a US QWERTY keyboard, each row below shows physical positions followed
 by Standard and Phonetic output. Try ghbdtn (Standard) or privet (Phonetic)
@@ -74,11 +104,17 @@ The shortcut preference is saved. Typed text is never saved or sent online.
 Physical mode affects the focused app. Turn it off before entering
 passwords or sensitive text since key highlights are visible to others.
 Ctrl, Alt and Windows shortcuts keep working except for assigned hotkeys.
-Other keyboard layouts may have different printed key labels. Secure or
+If a modifier sends a held key through to Windows, its remaining repeats
+and release pass through too. Release the key and press it again to resume
+Russian typing. Other layouts may have different printed key labels. Secure or
 elevated windows and apps that ignore Unicode input may not work.
 
 Updating
 --------
+Settings > General shows the installed version. View latest release opens
+the official GitHub release page in your default browser. Compare the
+versions there. RuKeyboard does not check automatically or download files.
+
 Choose Exit from the old tray icon. Extract RuKeyboard.exe into the same
 folder and start it. Leave RussianKeyboard.ini in place for the first run.
 RuKeyboard copies the settings to RuKeyboard.ini if it does not exist.
@@ -138,14 +174,13 @@ General and controls
   Reset size and position acts immediately, including from the tray.
 * The dash hides the keyboard in the notification area. Click the tray
   icon to toggle visibility. Right-click to access Settings or Exit. The
-  top-right x exits by default. Check Hide in tray when closed to make
-  it hide the keyboard instead. Exit in the tray menu always quits.
+  top-right X and the Exit menu command both quit RuKeyboard.
   Relaunching the program reveals a hidden instance.
 * Right-click the top bar or the tray icon for Lock position and Lock
   size. Both are independent and take effect immediately. Menu changes
   persist even if you cancel other edits in Settings. Right-clicking the
-  palette still opens the theme list. Hide in tray when closed and Launch
-  on startup are also available from the menu.
+  palette still opens the theme list. Launch on startup is also available
+  from the menu.
 * Launch on startup opens the app in the tray when you sign in. It
   writes a RuKeyboard value in the current user's registry under
   Software\Microsoft\Windows\CurrentVersion\Run. Disable it before moving
@@ -171,13 +206,20 @@ Rebuild on Windows
    The first build can take several minutes while Zig populates its cache.
    Only the EXE is needed on the destination computer.
 
-Cross-compilation from Linux also works. Run the two zig commands from
-build.cmd in src, omitting the Windows error handler after the rc command.
+For an isolated development build, run build.cmd test. RuKeyboardTest.exe
+uses RuKeyboardTest.ini, a separate startup value and a separate instance
+name. It skips legacy migration. Exit the normal app first to avoid global
+shortcut conflicts. Disable test startup before deleting the test copy.
+
+Cross-compilation from Linux also works. From src, use the two Zig
+commands in build.cmd without the Windows error handler. Omit %flags%
+and use RuKeyboard for %name%, or use -DRK_TEST in both commands and
+RuKeyboardTest for %name%.
 All three ICO resources are included. Each comes from src/logo.svg.
 The keyboard, Settings and tray use a dark or pale letter for contrast.
 The Explorer icon has a fine outline to work on different backgrounds.
 To regenerate the ICO files, install Node.js and Inkscape and run
-node make-icon.js from src. The palette and settings cog are drawn
+node make-icon.js from src. The palette, settings cog and Backspace icon are drawn
 directly by the app with the same anti-aliasing routine.
 
 Handwritten font
@@ -192,7 +234,7 @@ documents how to regenerate it with Python and fontTools.
 Verification
 ------------
 Built with Zig 0.13.0 for x86_64-windows-gnu. Checks under Wine 10 included
-both layouts, Shift+Enter, repeated Backspace, focus changes, quick double
+all three layouts, Shift+Enter, repeated Backspace, focus changes, quick double
 stress marks, hiding with Shift active, tray controls, shortcuts, tabs,
 opacity, lock menus, profile migration, theme selection and dragging. The test environment uses
 substitute system fonts. Native Windows 10/11, DWM rounding, mixed-DPI
