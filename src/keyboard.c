@@ -1912,8 +1912,13 @@ static void drag(HWND h, const POINT *buttonUp) {
             else if (abs(r.bottom - a.bottom) <= snap)
                 OffsetRect(&r, 0, a.bottom - r.bottom);
         }
-        if (released && r.top < a.top)
-            OffsetRect(&r, 0, a.top - r.top);
+        // Preserve intentional overhang, but leave enough header to grab again.
+        if (released) {
+            int grip = min(px(60), r.right - r.left);
+            int x = limit(r.left, a.left + grip - (r.right - r.left), a.right - grip);
+            int y = limit(r.top, a.top, a.bottom - header);
+            OffsetRect(&r, x - r.left, y - r.top);
+        }
     }
     if (edge & 1)
         r.left = min(r.right - px(420), r.left + dx);
@@ -1946,6 +1951,14 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         paint(h);
         return 0;
     case WM_CANCELMODE:
+        if (edge) {
+            KillTimer(h, 2);
+            edge = 0;
+            redrawKey(h, down);
+            down = -1;
+        }
+        stopBackspace(h);
+        break;
     case WM_CAPTURECHANGED:
     case WM_SHOWWINDOW:
         if (msg == WM_SHOWWINDOW && h == mainWin) {
@@ -1987,6 +2000,10 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_DISPLAYCHANGE:
         place();
+        if (dialog && !parked)
+            positionDialog(dialog);
+        if (editor && !parked)
+            positionDialog(editor);
         return 0;
     case WM_SETCURSOR: {
         if (menuActive || wp != (WPARAM)h || LOWORD(lp) != HTCLIENT) {
