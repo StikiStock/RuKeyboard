@@ -18,8 +18,3 @@ typedef struct {
 } SpeechProgress;
 LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
                    SpeechProgress *progress);
-
-#define WINRT_PREFIX L"[WinRT] "
-BOOL speech_wait(const Speech *config, HANDLE cancel, SpeechProgress *progress, int pass);
-LPCWSTR winvoice_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
-                     SpeechProgress *progress, LPCWSTR missing);

@@ -5,31 +5,28 @@
 
 static LPCWSTR missing(void) {
     return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN
-               ? L"Нет русского голоса. Установите голос для русского языка в параметрах "
+               ? L"Нет русского голоса SAPI. Установите голос для русского языка в параметрах "
                  L"Windows → Время и язык → Речь. Обновите список голосов."
-               : L"No Russian voice. Install Russian speech in Windows Settings → Time & "
-                 L"language → Speech, then refresh voices.";
+               : L"No Russian SAPI voice. Install Russian speech in Windows Settings → Time & "
+                 L"language → Speech, then refresh voices. Some Windows voices are unavailable to "
+                 L"desktop SAPI.";
 }
-BOOL speech_wait(const Speech *config, HANDLE cancel, SpeechProgress *progress, int n) {
-    DWORD remaining = n > 1 ? config->pause : 0;
-    if (remaining)
-        InterlockedExchange(&progress->pass, -n);
-    while (remaining || InterlockedCompareExchange(&progress->paused, 0, 0)) {
-        BOOL paused = InterlockedCompareExchange(&progress->paused, 0, 0);
-        DWORD tick = paused ? 35 : min(remaining, 35);
-        if (WaitForSingleObject(cancel, tick) != WAIT_TIMEOUT)
-            return FALSE;
-        if (!paused)
-            remaining -= tick;
-    }
-    return WaitForSingleObject(cancel, 0) == WAIT_TIMEOUT;
-}
-
 static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE cancel,
                  SpeechProgress *progress) {
     for (int n = 1; n <= config->repeats; n++) {
-        if (!speech_wait(config, cancel, progress, n))
-            return FALSE;
+        DWORD remaining = n > 1 ? config->pause : 0;
+        if (remaining)
+            InterlockedExchange(&progress->pass, -n);
+        while (remaining || InterlockedCompareExchange(&progress->paused, 0, 0)) {
+            BOOL paused = InterlockedCompareExchange(&progress->paused, 0, 0);
+            DWORD tick = paused ? 35 : min(remaining, 35);
+            if (WaitForSingleObject(cancel, tick) != WAIT_TIMEOUT)
+                return FALSE;
+            if (!paused)
+                remaining -= tick;
+        }
+        if (WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT)
+            break;
         if (FAILED(ISpVoice_Speak(voice, text, SPF_ASYNC | SPF_IS_NOT_XML, NULL)))
             return FALSE;
         InterlockedExchange(&progress->pass, n);
@@ -61,8 +58,8 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
 }
 
 // All COM objects stay in the calling worker apartment.
-static LPCWSTR sapi_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
-                       SpeechProgress *progress, BOOL *found) {
+LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
+                   SpeechProgress *progress) {
     ISpObjectTokenCategory *cat = NULL;
     IEnumSpObjectTokens *tokens = NULL;
     ISpObjectToken *token = NULL, *chosen = NULL;
@@ -97,7 +94,6 @@ static LPCWSTR sapi_run(const Speech *config, LPCWSTR text, HANDLE cancel, Voice
     }
     if (!chosen || list)
         goto done;
-    *found = TRUE;
     error = L"Cannot play this Russian voice. Check voice and audio settings.";
     if (FAILED(CoCreateInstance(&CLSID_SpVoice, NULL, CLSCTX_INPROC_SERVER, &IID_ISpVoice,
                                 (void **)&voice)) ||
@@ -115,28 +111,5 @@ done:
     if (tokens)
         IEnumSpObjectTokens_Release(tokens);
     ISpObjectTokenCategory_Release(cat);
-    return error;
-}
-
-
-// Keep existing SAPI names and automatic selection compatible with old profiles.
-// Never restart a phrase on a different engine after playback has begun.
-LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
-                   SpeechProgress *progress) {
-    LPCWSTR name = config->voice.name;
-    if (!list && !wcsncmp(name, WINRT_PREFIX, ARRAYSIZE(WINRT_PREFIX) - 1))
-        return winvoice_run(config, text, cancel, NULL, progress,
-                            L"Selected Windows voice unavailable. Refresh voices in Settings.");
-    BOOL found = FALSE;
-    LPCWSTR error = sapi_run(config, text, cancel, list, progress, &found);
-    if (WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT)
-        return NULL;
-    if (list) {
-        if (list->count < VOICES)
-            winvoice_run(config, text, cancel, list, progress, missing());
-        return list->count ? NULL : missing();
-    }
-    if (!*name && !found)
-        return winvoice_run(config, text, cancel, NULL, progress, missing());
     return error;
 }

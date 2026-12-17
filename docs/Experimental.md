@@ -22,10 +22,8 @@ keyboard controls. Use the build instructions and filenames below for this branc
 3. For manual entry, right-click the keyboard header or tray and choose
    **Enter Russian text…**. Type with the on-screen keyboard or paste text
    yourself. This dialog takes focus. It also works when UI Automation fails.
-4. In Settings → Speech choose **Refresh** to list installed Russian voices.
-   Entries marked **[WinRT]** use Windows Runtime. Unmarked voices use desktop
-   SAPI. **Automatic** tries SAPI first and uses WinRT if no Russian SAPI voice
-   is found. Choose a voice, press **Test**, enable **RuSpeak**, then Save. Select a phrase
+4. In Settings → Speech choose **Refresh** to list installed Russian desktop
+   SAPI voices. Test a voice, enable **RuSpeak**, then Save. Select a phrase
    and press **Ctrl+Alt+S**. Press again to cancel. Both global shortcuts work
    with the keyboard hidden. Use Ctrl or Alt in custom learning shortcuts.
 5. Drag the RuSpeak label to move the playback controls. The status shows
@@ -98,23 +96,18 @@ in-flight worker buffers. A timed-out UI Automation call can keep a worker busy
 until its provider returns. Late results are discarded. Restart the experimental
 app if a provider remains stuck. Windows can restrict elevated apps, browsers
 and custom editors. Use a trusted local dictionary and trusted offline voices.
-RuSpeak sends plain text to the selected installed speech engine. Third-party voice engines
+Speech goes to the installed SAPI engine as plain text. Third-party voice engines
 run their own code. No cloud API or bundled speech model is used.
 
 Windows Settings → Time & language → Speech or Language options can install
-Russian speech support. Refresh the list after installation. The same voice
-may appear through both APIs. The WinRT label does not guarantee a neural
-voice. Edge online voices and Narrator-only voices are not included.
-WinRT synthesis finishes before playback starts. Repeats reuse the audio in
-memory, and Stop cancels synthesis or playback. On older Windows builds
-without WinRT rate and volume controls, select a desktop SAPI voice.
-If a saved voice is removed, refresh and select Automatic or an available
+Russian speech support. Some Windows voices are visible only to modern speech
+APIs. If a saved voice is removed, refresh and select Automatic or an available
 Russian voice. An English voice is never requested as fallback. Stress marks
 are passed through. Engines may ignore them or read both homographs alike.
 
 ## Verification
 
-Run `tests\check.cmd` from the repository root. It exercises Win32 cards, simulated speech, WinRT voice discovery, PCM parsing and UI Automation providers, the starter and,
+Run `tests\check.cmd` from the repository root. It exercises Win32 cards, simulated speech and UI Automation providers, the starter and,
 if present at `src\RuKeyboard.dict`, the larger dictionary. For Linux cross-builds
 use the two Zig commands in src/build.cmd without the cmd error handler.
 Run the resulting x64 binaries with Wine. Development used Debian, Zig 0.13.0,
