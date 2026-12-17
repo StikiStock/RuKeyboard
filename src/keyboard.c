@@ -1260,9 +1260,17 @@ static void prepareFonts(int size) {
     lastFace = face;
     lastBar = barSize;
 }
-// Use a common 4x4 coverage sampler for the toolbar icons.
+// Use a common 4x4 coverage sampler for icons.
 static BOOL inDisc(double x, double y, double radius) { return x * x + y * y < radius * radius; }
 static BOOL symbolSample(int action, double x, double y) {
+    if (action == BACK) {
+        // Inset the three straight edges and both sloped edges by equal distances.
+        double ay = fabs(y), slope = -.8 * x + .6 * ay;
+        double edge = max(max(x - .91, ay - .64), slope - .76);
+        double dx = fabs(x - .19);
+        return (edge <= 0 && edge >= -.14) ||
+               (fabs(dx - ay) <= .10 && dx + ay <= .55);
+    }
     if (action == PHYSICAL) {
         double ax = fabs(x), ay = fabs(y);
         if (!inDisc(max(0., ax - .78), max(0., ay - .50), .18))
@@ -1293,15 +1301,15 @@ static BOOL symbolSample(int action, double x, double y) {
     return rr < ext * ext && rr > .092;
 }
 static int symbolSize(void) { return limit(header / 2, 16, 28); }
-static void toolbarSymbol(HDC dc, RECT r, COLORREF bg, COLORREF ink, int action) {
-    int d = symbolSize();
+static void drawSymbol(HDC dc, RECT r, COLORREF bg, COLORREF ink, int action) {
+    int d = action == BACK ? limit(min(unit, row) / 2, 17, 48) : symbolSize();
     typedef struct {
-        DWORD pixels[28 * 28];
+        DWORD pixels[48 * 48];
         int size;
         COLORREF ink, bg;
     } IconCache;
-    static IconCache caches[3];
-    IconCache *cache = &caches[action == PHYSICAL ? 2 : action == THEME];
+    static IconCache caches[4];
+    IconCache *cache = &caches[action == BACK ? 3 : action == PHYSICAL ? 2 : action == THEME];
     DWORD *pixels = cache->pixels;
     if (cache->size != d || cache->ink != ink || cache->bg != bg) {
         cache->size = d;
@@ -1545,7 +1553,7 @@ static void paint(HWND h) {
             int ht = limit(header * 3 / 10, 11, 16);
             drawBadge(dc, (RECT){r.left, cy - ht, r.right, cy + ht}, shade, p->base);
             RECT symbol = {x, cy - d / 2, x + d, cy + (d + 1) / 2};
-            toolbarSymbol(dc, symbol, shade, tone, PHYSICAL);
+            drawSymbol(dc, symbol, shade, tone, PHYSICAL);
             r.left = x + d;
             r.right -= 2;
             label(dc, r, bar, active ? L"RU" : L"Off", tone);
@@ -1569,7 +1577,7 @@ static void paint(HWND h) {
                 r.right = min(r.right, r.left + text.cx);
                 label(dc, r, bar, name, fg);
             }
-            toolbarSymbol(dc, symbol, bg, fg, k.action);
+            drawSymbol(dc, symbol, bg, fg, k.action);
             continue;
         }
         if (k.latin[0]) {
@@ -1596,21 +1604,7 @@ static void paint(HWND h) {
             }
             SelectObject(dc, prev);
         } else if (k.action == BACK) {
-            int a = size / 4, cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-            HPEN pen = CreatePen(PS_SOLID, max(1, size / 24), fg), prev = SelectObject(dc, pen);
-            POINT points[] = {{cx - a, cy},
-                              {cx - a / 2, cy - a * 2 / 3},
-                              {cx + a, cy - a * 2 / 3},
-                              {cx + a, cy + a * 2 / 3},
-                              {cx - a / 2, cy + a * 2 / 3},
-                              {cx - a, cy}};
-            Polyline(dc, points, 6);
-            MoveToEx(dc, cx - a / 6, cy - a / 3, NULL);
-            LineTo(dc, cx + a / 2, cy + a / 3);
-            MoveToEx(dc, cx - a / 6, cy + a / 3, NULL);
-            LineTo(dc, cx + a / 2, cy - a / 3);
-            SelectObject(dc, prev);
-            DeleteObject(pen);
+            drawSymbol(dc, r, bg, fg, BACK);
         } else
             label(dc, r, f, k.text, fg);
     }
