@@ -1,0 +1,129 @@
+# RuHover and RuSpeak
+
+This branch builds an experimental Windows x64 application. The stable release and
+its profile are separate. The original [keyboard guide](Guide.txt) still describes
+keyboard controls. Use the build instructions and filenames below for this branch.
+
+## Try it
+
+1. Close the stable keyboard to free Ctrl+Alt+K and Ctrl+Alt+R. Use Zig 0.13.0.
+   From the repository root in Windows Command Prompt run the commands below.
+2. Open Settings → Dictionary, check **Enable RuHover**, and Save.
+   Select **друзьями** in a supporting editor and press **Ctrl+Alt+D**.
+   Choose Details to see the example. For **замок**, use the arrows to compare
+   readings. Pin keeps the card open through outside clicks. A new lookup
+   replaces it. Escape and outside left clicks dismiss unpinned cards on a
+   best-effort basis and still reach the foreground application.
+3. For manual entry, right-click the keyboard header or tray and choose
+   **Enter Russian text…**. Type with the on-screen keyboard or paste text
+   yourself. This dialog takes focus. It also works when UI Automation fails.
+4. In Settings → Speech choose **Refresh** to list installed Russian desktop
+   SAPI voices. Test a voice, enable **RuSpeak**, then Save. Select a phrase
+   and press **Ctrl+Alt+S**. Press again to cancel. Both global shortcuts work
+   with the keyboard hidden. Use Ctrl or Alt in custom learning shortcuts.
+5. The floating speech controller offers Stop and Replay. Close it to clear
+   the replay text. Disable it in Speech to discard text after playback.
+   Set Plays from 1 to 20 and Pause from 0 to 60000 ms. Voice, speed, volume
+   and repeat settings also apply to dictionary playback.
+
+```bat
+cd src
+build.cmd
+copy ..\data\RuKeyboard.dict .
+RuKeyboard-Experimental.exe
+```
+
+The optional file above is a **16-analysis starter**. Skip the copy if a larger
+file is already installed. See [dictionary preparation and attribution](../data/README.md)
+for the full OpenRussian build. The keyboard and RuSpeak work without either file.
+
+| Expanded example | Second reading of замок |
+| --- | --- |
+| ![RuHover in White](images/ruhover.png) | ![RuHover in Dark](images/ruhover-dark.png) |
+
+Screenshots use Wine 10 with a substitute system font. Use Play for the displayed
+inflection, Lemma for the headword, or Play beside the example. Dictionary
+pronunciation can be turned off separately from the global speech shortcut.
+
+## Isolation and privacy
+
+Both features start disabled. Settings live beside the EXE in
+`RuKeyboard-Experimental.ini`, with a local app data fallback. To import stable
+keyboard preferences, copy your INI under this new name before first launch.
+The startup registry value, window class and instance mutex are independent.
+Avoid running two physical remappers together.
+
+Selection uses a worker with Windows UI Automation only on request. The client
+checks focused elements, rejects missing or positive password metadata, verifies
+focus again, and requests one text range. The limits are 127 UTF-16 units for
+lookup and 8192 for speech. Empty, multi-range and unsupported selections may
+return an error. No screen capture, clipboard monitoring, automatic copying,
+history, network requests or new global hooks. The Copy button intentionally
+replaces the clipboard with the current dictionary entry. Windows clipboard
+history and syncing can then apply. Manual paste is handled by the Windows edit
+control. Do not select sensitive material. Provider metadata cannot identify
+every sensitive field.
+
+Only the current card and playback session keep text in memory, along with
+in-flight worker buffers. A timed-out UI Automation call can keep a worker busy
+until its provider returns. Late results are discarded. Restart the experimental
+app if a provider remains stuck. Windows can restrict elevated apps, browsers
+and custom editors. Use a trusted local dictionary and trusted offline voices.
+Speech goes to the installed SAPI engine as plain text. Third-party voice engines
+run their own code. No cloud API or bundled speech model is used.
+
+Windows Settings → Time & language → Speech or Language options can install
+Russian speech support. Some Windows voices are visible only to modern speech
+APIs. If a saved voice is removed, refresh and select Automatic or an available
+Russian voice. An English voice is never requested as fallback. Stress marks
+are passed through. Engines may ignore them or read both homographs alike.
+
+## Verification
+
+Run `tests\check.cmd` from the repository root. It tests the starter and,
+if present at `src\RuKeyboard.dict`, the larger dictionary. For Linux cross-builds
+use the two Zig commands in src/build.cmd without the cmd error handler.
+Run the resulting x64 binaries with Wine. Development used Debian, Zig 0.13.0,
+Wine 10, Xvfb at 1280 × 900, and DejaVu Sans as the Wine Segoe UI replacement.
+Wine's text renderer crashed in GPOS shaping with the host's default substitute
+font during manual Cyrillic input. The rerun with DejaVu Sans succeeded.
+
+| Wine smoke measurement | Base a45d308 | Both off | Both on, before first use |
+| --- | ---: | ---: | ---: |
+| EXE bytes | 158,208 | 185,856 | 185,856 |
+| Launch to visible window, median of 5 | 220 ms | 179 ms | 211 ms |
+| Linux process RSS | 25,268 KiB | 25,636 KiB | 25,628 KiB |
+| Idle CPU, single 5 s sample | 0.6% | 0.6% | 0.4% |
+| Process threads | 1 | 1 | 1 |
+
+A warm Wine server was running. Timing used a monotonic clock and X11 window
+polling. RSS and CPU are Linux process samples excluding separate Wine services.
+The short runs are noisy and cannot establish a startup speedup or predict
+native Windows resource use.
+
+The starter is 1,465 bytes. The OpenRussian build is 58,792,586 bytes with
+780,160 analyses and 559,433 folded keys. A Wine run averaging 1,000 warm
+alternating lookups including file mapping took 0.60 ms per starter lookup
+and 0.58 ms per large-file lookup. This excludes UI Automation and rendering.
+
+**Checked under Wine** — standard and phonetic physical typing into Notepad,
+handwriting, Latin hints, mouse typing, stress key, held Backspace, hide/show,
+six fixed themes, feature settings and INI persistence, conflicting startup
+shortcut, missing voice, unsupported selection while hidden, manual lookup,
+alternative navigation, pin, Details, explicit copy, Escape and normal exit.
+The lookup harness covers Cyrillic case, decomposed ё, stress, punctuation,
+hyphens, ambiguous forms, empty/mixed/multiword input, invalid and missing files
+and unchanged clipboard sequence during lookups. The large-file test also
+checks five forms outside the starter.
+
+**Still to verify on Windows 10 and 11** — Wine Notepad's provider returned
+unimplemented UI Automation properties and no Russian SAPI voice was installed.
+Test successful selection with Notepad, Word, browsers and PDF viewers.
+Check refusal on password fields, rapid focus changes, stale provider results,
+clipboard preservation with rich contents, and cancellation during startup,
+speech, repeat pauses and shutdown. Listen to ё, punctuation, mixed languages
+and both stresses of замок, мука and плачу. Check voice switching and removal.
+Verify mixed-DPI displays, work area edges, system theme changes, opacity,
+DWM corners, physical remapping suspension, sounds, tray recovery, startup,
+legacy INI copies, settings rollback and handle counts over repeated sessions.
+No native Windows results are claimed.

@@ -1,0 +1,20 @@
+#pragma once
+#include "dictionary.h"
+typedef struct {
+    LPCWSTR name;
+    COLORREF base, ink, line, hover, selected, accent;
+} Palette;
+typedef struct {
+    BOOL stress, grammar, examples, cursor, pinned, pronounce;
+} Display;
+const Palette *palette(void);
+UINT window_dpi(HWND h);
+void shape(HWND h);
+void pronounce(LPCWSTR text);
+void playback_stop(void);
+void playback_closed(void);
+void popup_refresh(void);
+void popup_close(void);
+void popup_message(LPCWSTR msg);
+void popup_result(Results *data, LPCWSTR input, POINT point, LONG top, Display settings);
+void popup_player(LPCWSTR text, BOOL playing);

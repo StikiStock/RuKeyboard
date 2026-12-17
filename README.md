@@ -1,3 +1,16 @@
+# Experimental branch · RuHover and RuSpeak
+
+[Build and try the experimental keyboard](docs/Experimental.md) · [Optional dictionary](data/README.md)
+
+This branch builds **RuKeyboard-Experimental.exe** (181.5 KiB).
+Both features are off by default. The stable download below does not include them.
+The [experimental guide](docs/Experimental.md) covers the separate INI, privacy,
+voice requirements and current Windows testing gaps.
+
+![RuHover showing the lock reading of замок](docs/images/ruhover-dark.png)
+
+## Stable keyboard reference
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="src/logo.svg">
@@ -90,7 +103,7 @@ cd src
 build.cmd
 ```
 
-The build produces `src\RuKeyboard.exe`. The C source uses the Win32 API. Icons, manifest, and font are embedded at build time. See the [build notes](docs/Guide.txt) for optional asset regeneration.
+On this branch the build produces `src\RuKeyboard-Experimental.exe`. The C source uses the Win32 API. Icons, manifest, and font are embedded at build time. See the [build notes](docs/Guide.txt) for optional asset regeneration.
 
 ## Credits
 

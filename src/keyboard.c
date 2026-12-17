@@ -9,10 +9,12 @@
 #include <shlobj.h>
 #include <wchar.h>
 
+#include "features.h"
+
 #define TRAY (WM_APP + 1)
 #define DEFAULT_KEY MAKEWORD('K', HOTKEYF_CONTROL | HOTKEYF_ALT)
-#define CLASS L"RuKeyboard.Floating.1"
-#define TITLE L"RuKeyboard"
+#define CLASS L"RuKeyboard.Experimental.Floating.1"
+#define TITLE L"RuKeyboard-Experimental"
 #define RUN L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define WHITE RGB(255, 255, 255)
 enum { LETTER, CAPS, SHIFT, BACK, ENTER, SPACE, STRESS, THEME, SETTINGS, HIDE, QUIT, PHYSICAL };
@@ -64,12 +66,11 @@ static UINT dpi = 96;
 static int px(int value) { return MulDiv(value, dpi, 96); }
 static HWND focusedControl(void);
 static void updateTips(HWND h);
-static void updateDpi(HWND h) {
+UINT window_dpi(HWND h) {
     typedef UINT(WINAPI * DpiFn)(HWND);
     DpiFn fn = (DpiFn)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
-    dpi = fn ? fn(h) : 96;
-    if (!dpi)
-        dpi = 96;
+    UINT value = fn ? fn(h) : 96;
+    return value ? value : 96;
 }
 
 #define WINFLAG 16
@@ -141,42 +142,18 @@ static BOOL setStartup(BOOL enable) {
                                 (lstrlenW(command) + 1) * sizeof(WCHAR));
     return !RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, TITLE);
 }
-// Upgrade a portable installation without replacing an existing RuKeyboard profile.
+// Keep experimental preferences and startup registration separate.
 #define LEGACY_NAME L"RussianKeyboard"
 static BOOL openProfile(void) {
-    WCHAR old[MAX_PATH];
-    lstrcpyW(old, ini);
-    lstrcpyW(wcsrchr(old, L'\\') + 1, LEGACY_NAME L".ini");
-    if (GetFileAttributesW(ini) == INVALID_FILE_ATTRIBUTES &&
-        GetLastError() == ERROR_FILE_NOT_FOUND &&
-        GetFileAttributesW(old) != INVALID_FILE_ATTRIBUTES && !CopyFileW(old, ini, TRUE))
-        return FALSE;
+    // A BOM makes profile APIs preserve Cyrillic paths on non-Russian Windows.
+    HANDLE file = CreateFileW(ini, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        WCHAR bom = 0xfeff;
+        DWORD written;
+        WriteFile(file, &bom, sizeof(bom), &written, NULL);
+        CloseHandle(file);
+    }
     return writeInt(L"Version", 1);
-}
-static void upgradeStartup(void) {
-    WCHAR old[MAX_PATH], expected[MAX_PATH + 20], value[MAX_PATH + 20];
-    DWORD bytes = sizeof(value);
-    // Migrate only the exact old command in this directory, never another copy.
-    if (RegGetValueW(HKEY_CURRENT_USER, RUN, TITLE, RRF_RT_ANY, NULL, NULL, NULL) !=
-            ERROR_FILE_NOT_FOUND ||
-        RegGetValueW(HKEY_CURRENT_USER, RUN, LEGACY_NAME, RRF_RT_REG_SZ, NULL, value, &bytes))
-        return;
-    lstrcpyW(old, exe);
-    lstrcpyW(wcsrchr(old, L'\\') + 1, LEGACY_NAME L".exe");
-    wsprintfW(expected, L"\"%s\" /tray", old);
-    if (lstrcmpiW(value, expected))
-        return;
-    // Leave an entry disabled by Windows Startup Apps alone.
-    BYTE state[32];
-    bytes = sizeof(state);
-    if (!RegGetValueW(
-            HKEY_CURRENT_USER,
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run",
-            LEGACY_NAME, RRF_RT_REG_BINARY, NULL, state, &bytes) &&
-        bytes && (state[0] & 1))
-        return;
-    if (setStartup(TRUE) && RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, LEGACY_NAME))
-        warn(NULL, L"Windows could not remove the previous startup entry.");
 }
 // Read only events delivered to the shortcut button while it is recording.
 static BOOL modifier(int key) {
@@ -265,10 +242,6 @@ static BOOL bindKey(WORD k) {
     return TRUE;
 }
 
-typedef struct {
-    LPCWSTR name;
-    COLORREF base, ink, line, hover, selected, accent;
-} Palette;
 #define C(x) RGB((0x##x >> 16) & 255, (0x##x >> 8) & 255, 0x##x & 255)
 static const Palette themes[] = {
     {L"White", C(ffffff), C(465364), C(cdd4de), C(eef3f9), C(dbeafe), C(1556a2)},
@@ -289,13 +262,13 @@ static void checkSystemTheme(void) {
                  L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &light, &n);
     systemTheme = light ? 0 : 5;
 }
-static const Palette *palette(void) { return &themes[theme == SYSTEM_THEME ? systemTheme : theme]; }
+const Palette *palette(void) { return &themes[theme == SYSTEM_THEME ? systemTheme : theme]; }
 static const int scales[] = {70, 80, 90, 100, 110, 120, 130, 140};
 
 static BOOL bold, previousBold, hideOnClose, phonetic, previousPhonetic;
 static void layout(int w, int h);
 // Only the desktop compositor rounds the window. Unsupported builds stay square.
-static void shape(HWND h) {
+void shape(HWND h) {
     DWORD pref = corners == 0 ? 1 : corners == 1 ? 3 : 2;
     static int windows11 = -1;
     if (windows11 < 0) {
@@ -331,6 +304,7 @@ static void resetPosition(void) {
     saveRect();
 }
 static void refreshLayout(void) {
+    popup_refresh();
     RECT r;
     GetClientRect(mainWin, &r);
     layout(r.right, r.bottom);
@@ -357,15 +331,17 @@ static void choices(HWND h, int id, LPCWSTR name) {
 }
 
 static void showTab(HWND h, int current) {
-    static const int ids[][15] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
+    static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 222, 223, 224, 233, 225, 234, 235},
-                                  {226, 201, 202, 205, 211, 203, 227, 228, 229, 230}};
-    for (int page = 0; page < 3; page++)
+                                  {226, 201, 202, 205, 211, 203, 227, 228, 229, 230},
+                                  {300,301,302,303,304,305,306,307,308,309,310,311},
+                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334}};
+    for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
     InvalidateRect(h, NULL, TRUE);
 }
-static LPCWSTR captions[] = {L"Appearance", L"Keyboard", L"General"};
+static LPCWSTR captions[] = {L"Appearance", L"Keyboard", L"General", L"Dictionary", L"Speech"};
 static void drawTab(const DRAWITEMSTRUCT *item) {
     if (item->itemID >= ARRAYSIZE(captions))
         return;
@@ -397,7 +373,7 @@ static void drawTab(const DRAWITEMSTRUCT *item) {
 }
 static void initTabs(HWND h) {
     HWND tab = GetDlgItem(h, 200);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < ARRAYSIZE(captions); i++) {
         TCITEMW item = {0};
         item.mask = TCIF_TEXT;
         item.pszText = (LPWSTR)captions[i];
@@ -405,7 +381,7 @@ static void initTabs(HWND h) {
     }
     RECT r;
     GetClientRect(tab, &r);
-    SendMessageW(tab, TCM_SETITEMSIZE, 0, MAKELPARAM((r.right - 12) / 3, max(16, r.bottom - 2)));
+    SendMessageW(tab, TCM_SETITEMSIZE, 0, MAKELPARAM((r.right - 12) / ARRAYSIZE(captions), max(16, r.bottom - 2)));
     showTab(h, 0);
 }
 static void updatePercent(HWND h) {
@@ -431,6 +407,7 @@ static void syncOptions(HWND h) {
 }
 static void initExtras(HWND h) {
     previousOptions = options;
+    features_dialog(h,FALSE);
     initTabs(h);
     SendDlgItemMessageW(h, 220, TBM_SETRANGE, TRUE, MAKELPARAM(MIN_OPACITY, 100));
     SendDlgItemMessageW(h, 220, TBM_SETPAGESIZE, 0, 5);
@@ -461,6 +438,7 @@ static void restoreDefaults(HWND h) {
     theme = face = 0;
     bold = phonetic = FALSE;
     SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, MODE_DEFAULT, 0);
+    features_dialog(h,TRUE);
     showKey(h, DEFAULT_KEY);
     CheckDlgButton(h, 211, BST_UNCHECKED);
     CheckDlgButton(h, 203, BST_UNCHECKED);
@@ -573,6 +551,11 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case 303:
+        case 323:
+        case 324:
+            features_command(h, LOWORD(wp));
+            return TRUE;
         case 235:
             SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, 0, 0);
             return TRUE;
@@ -644,7 +627,10 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     L"This global shortcut can block normal typing in other apps. Use it anyway?",
                     TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
                 return TRUE;
+            if (!features_prepare(h, k, nextMode))
+                return TRUE;
             if (!setModeKey(nextMode)) {
+                features_rollback();
                 warn(h, L"Physical keyboard shortcut unavailable. Choose another combination or "
                         L"Clear it.");
                 return TRUE;
@@ -652,6 +638,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             WORD old = shortcut;
             BOOL hadKey = registered;
             if ((!registered || k != shortcut) && !bindKey(k)) {
+                features_rollback();
                 setModeKey(oldMode);
                 warn(h, L"Windows could not register that shortcut. It may be reserved or in use. "
                         L"Choose another key.");
@@ -665,6 +652,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     if (hadKey)
                         bindKey(old);
                 }
+                features_rollback();
                 setModeKey(oldMode);
                 warn(h, L"Windows could not change the startup setting.");
                 return TRUE;
@@ -672,7 +660,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             preview(h);
             hideOnClose = IsDlgButtonChecked(h, 211) == BST_CHECKED;
             updateTips(mainWin);
-            if (!writeInt(L"Opacity", options.opacity) || !writeInt(L"Sounds", options.sounds) ||
+            if (!features_save() || !writeInt(L"Opacity", options.opacity) || !writeInt(L"Sounds", options.sounds) ||
                 !writeInt(L"Hover", options.opaqueHover) ||
                 !writeInt(L"LetterSize", options.zoom) || !writeInt(L"Hints", options.hints) ||
                 !writeInt(L"Snap", options.snap) || !writeInt(L"LockMove", options.lockMove) ||
@@ -877,6 +865,7 @@ static void menu(void) {
     GetCursorPos(&p);
     AppendMenuW(m, MF_STRING, 1, IsWindowVisible(mainWin) ? L"Hide keyboard" : L"Show keyboard");
     AppendMenuW(m, MF_STRING, 2, L"Settings…");
+    features_menu(m);
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (hideOnClose ? MF_CHECKED : 0), 4, L"Hide in tray when closed");
     AppendMenuW(m, MF_STRING | (startup() ? MF_CHECKED : 0), 5, L"Launch on startup");
@@ -900,6 +889,10 @@ static void menu(void) {
         toggle();
     if (cmd == 2)
         settings();
+    if (cmd == 9)
+        features_manual();
+    if (cmd == 10)
+        playback_stop();
     if (cmd == 4) {
         hideOnClose = !hideOnClose;
         if (!writeInt(L"HideOnClose", hideOnClose))
@@ -1058,6 +1051,7 @@ static BOOL sendKey(WORD vk, WORD unicode, BOOL withShift) {
 // All printable characters go through Unicode packets, independent of input language.
 static void chooseTheme(int selection) {
     theme = selection;
+    popup_refresh();
     if (dialog)
         SendDlgItemMessageW(dialog, 206, CB_SETCURSEL, theme, 0);
     else if (!writeInt(L"Theme", theme))
@@ -1843,6 +1837,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SYSCOLORCHANGE:
     case WM_SETTINGCHANGE:
         checkSystemTheme();
+        popup_refresh();
         if (h == mainWin)
             refreshIcons(h);
         InvalidateRect(h, NULL, FALSE);
@@ -1971,6 +1966,10 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     case WM_TIMER:
+        if (wp == LEARN_TIMER) {
+            features_tick(dialog);
+            return 0;
+        }
         if (wp == LIGHT_TIMER) {
             KillTimer(h, LIGHT_TIMER);
             InvalidateRect(h, NULL, FALSE);
@@ -1986,6 +1985,8 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             drag(h, NULL);
         return 0;
     case WM_HOTKEY:
+        if (features_key(wp, recording))
+            return 0;
         if (modeId && wp == modeId) {
             if (dialog && recording) {
                 showKey(dialog, modeKey);
@@ -2021,6 +2022,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(h);
         return 0;
     case WM_DESTROY:
+        features_shutdown();
         suspendPhysical();
         setModeKey(0);
         closeAudio(h);
@@ -2049,7 +2051,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
         warn(NULL, L"Exit the previous keyboard from the tray before starting RuKeyboard.");
         return 0;
     }
-    HANDLE mutex = CreateMutexW(NULL, FALSE, L"Local\\RuKeyboard.Single.1");
+    HANDLE mutex = CreateMutexW(NULL, FALSE, L"Local\\RuKeyboard.Experimental.Single.1");
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND other = FindWindowW(CLASS, NULL);
         if (other)
@@ -2059,22 +2061,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     INITCOMMONCONTROLSEX init = {sizeof(init), ICC_WIN95_CLASSES};
     InitCommonControlsEx(&init);
 
-    if (GetModuleFileNameW(NULL, exe, MAX_PATH) >= MAX_PATH - 24) {
+    if (GetModuleFileNameW(NULL, exe, MAX_PATH) >= MAX_PATH - 32) {
         warn(NULL, L"Please use a shorter folder path.");
         return 1;
     }
     wsprintfW(command, L"\"%s\" /tray", exe);
     lstrcpyW(ini, exe);
-    lstrcpyW(wcsrchr(ini, L'\\') + 1, L"RuKeyboard.ini");
+    lstrcpyW(wcsrchr(ini, L'\\') + 1, L"RuKeyboard-Experimental.ini");
     if (!openProfile()) {
         WCHAR folder[MAX_PATH];
         if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, folder)) &&
-            lstrlenW(folder) < MAX_PATH - 24)
-            wsprintfW(ini, L"%s\\RuKeyboard.ini", folder);
+            lstrlenW(folder) < MAX_PATH - 32)
+            wsprintfW(ini, L"%s\\RuKeyboard-Experimental.ini", folder);
         if (!openProfile())
             warn(NULL, L"Settings cannot be saved here.");
     }
-    upgradeStartup();
+
     corners = limit(readInt(L"Corners", 2), 0, 2);
     checkSystemTheme();
     options = (Options){limit(readInt(L"Opacity", 100), MIN_OPACITY, 100),
@@ -2105,7 +2107,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
                               WS_POPUP, 0, 0, 676, 240, NULL, NULL, inst, NULL);
     if (!mainWin)
         return 1;
-    updateDpi(mainWin);
+    dpi = window_dpi(mainWin);
     place();
     applyOpacity(mainWin);
     shape(mainWin);
@@ -2136,6 +2138,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
             warn(mainWin, L"Physical keyboard shortcut unavailable. Use the keyboard button or "
                           L"change the shortcut in Settings > Keyboard.");
     }
+    features_init(mainWin, ini, exe);
     if (lstrcmpiW(args, L"/tray") || !registered || !added)
         ShowWindow(mainWin, SW_SHOWNOACTIVATE);
     MSG msg;
