@@ -42,7 +42,7 @@ Physical mode always shows hints, even when your preference is Off.
 
 Physical keyboard mode
 ----------------------
-Click the keyboard icon next to the shortcut or press Ctrl+Alt+R. The
+Click the keyboard icon in the top bar or press Ctrl+Alt+R. The
 button changes from Off to RU. Press it again to return to normal input.
 To change the global shortcut, open Settings > Keyboard, click the shortcut
 field, press a combination and Save. Clear and Save disables the shortcut.
@@ -138,14 +138,13 @@ General and controls
   Reset size and position acts immediately, including from the tray.
 * The dash hides the keyboard in the notification area. Click the tray
   icon to toggle visibility. Right-click to access Settings or Exit. The
-  top-right x exits by default. Check Hide in tray when closed to make
-  it hide the keyboard instead. Exit in the tray menu always quits.
+  top-right X and the Exit menu command both quit RuKeyboard.
   Relaunching the program reveals a hidden instance.
 * Right-click the top bar or the tray icon for Lock position and Lock
   size. Both are independent and take effect immediately. Menu changes
   persist even if you cancel other edits in Settings. Right-clicking the
-  palette still opens the theme list. Hide in tray when closed and Launch
-  on startup are also available from the menu.
+  palette still opens the theme list. Launch on startup is also available
+  from the menu.
 * Launch on startup opens the app in the tray when you sign in. It
   writes a RuKeyboard value in the current user's registry under
   Software\Microsoft\Windows\CurrentVersion\Run. Disable it before moving
