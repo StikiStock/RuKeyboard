@@ -5,7 +5,7 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 154 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 154.5 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
   <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -35,7 +35,7 @@ Try typing `ghbdtn` on the standard layout to get **привет**. On the phone
 
 ## Choose a layout
 
-**Standard** follows the Russian ЙЦУКЕН keyboard. **Phonetic** places Russian letters near their QWERTY equivalents. Turn on Latin hints to see the mapping while you type.
+**Standard** follows the Russian ЙЦУКЕН keyboard. **Phonetic** places Russian letters near their QWERTY equivalents. Choose **Settings → Keyboard → Latin key hints** to show hints on the phonetic layout, on both layouts, or neither. Enabled hints remain visible at every window size.
 
 | Phonetic with Latin hints | Handwritten letters |
 | :---: | :---: |

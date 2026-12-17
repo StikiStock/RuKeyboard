@@ -37,7 +37,8 @@ Keyboard
 --------
 Choose Standard (ЙЦУКЕН) or Phonetic (QWERTY). Both layouts work without
 installing Russian in Windows. Choose when to display Latin hints in
-Settings > Keyboard. Physical mode always shows the hints.
+Settings > Keyboard. Enabled hints stay visible at every window size.
+Physical mode always shows hints, even when your preference is Off.
 
 Physical keyboard mode
 ----------------------

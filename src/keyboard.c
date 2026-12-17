@@ -1385,6 +1385,33 @@ static void drawMark(HDC dc, int d) {
     if (headerIcon)
         DrawIconEx(dc, pad, 5, headerIcon, d, d, 0, NULL, DI_NORMAL);
 }
+// These two badges sit directly on the title bar. Supersample only the
+// four small corner patches, leaving text and the center at native scale.
+static void drawBadge(HDC dc, RECT r, COLORREF ink, COLORREF base) {
+    int radius = limit(header / 9, 4, 6);
+    fill(dc, r, ink);
+    for (int y = 0; y < radius; y++)
+        for (int x = 0; x < radius; x++) {
+            int coverage = 0;
+            for (int j = 0; j < 8; j++)
+                for (int i = 0; i < 8; i++) {
+                    int dx = 16 * (radius - x) - 2 * i - 1, dy = 16 * (radius - y) - 2 * j - 1;
+                    coverage += dx * dx + dy * dy <= 256 * radius * radius;
+                }
+            if (coverage == 64)
+                continue;
+            COLORREF color = 0;
+            for (int bit = 0; bit < 24; bit += 8) {
+                DWORD value =
+                    ((ink >> bit) & 255) * coverage + ((base >> bit) & 255) * (64 - coverage);
+                color |= ((value + 32) / 64) << bit;
+            }
+            SetPixelV(dc, r.left + x, r.top + y, color);
+            SetPixelV(dc, r.left + x, r.bottom - 1 - y, color);
+            SetPixelV(dc, r.right - 1 - x, r.top + y, color);
+            SetPixelV(dc, r.right - 1 - x, r.bottom - 1 - y, color);
+        }
+}
 // Keep the shortcut inside the existing draggable area. Only show the live binding.
 static void drawShortcut(HDC dc, const Palette *p) {
     int left = pad + header - 10 + header / 5;
@@ -1404,12 +1431,7 @@ static void drawShortcut(HDC dc, const Palette *p) {
     int height = min(header - 8, size.cy + 6);
     RECT badge = {left, (header - height) / 2, left + min(space, max(height, size.cx + 16)),
                   (header + height) / 2};
-    HGDIOBJ brush = SelectObject(dc, GetStockObject(DC_BRUSH));
-    HGDIOBJ pen = SelectObject(dc, GetStockObject(NULL_PEN));
-    SetDCBrushColor(dc, p->hover);
-    RoundRect(dc, badge.left, badge.top, badge.right, badge.bottom, 8, 8);
-    SelectObject(dc, pen);
-    SelectObject(dc, brush);
+    drawBadge(dc, badge, p->hover, p->base);
     SetTextColor(dc, p->ink);
     InflateRect(&badge, -5, 0);
     DrawTextW(dc, text, -1, &badge,
@@ -1525,15 +1547,10 @@ static void paint(HWND h) {
             int cy = header / 2, d = symbolSize(), x = r.left + 6;
             COLORREF shade = active ? p->accent : (hover == i ? p->selected : p->hover);
             COLORREF tone = active ? p->base : p->ink;
-            HGDIOBJ oldPen = SelectObject(dc, GetStockObject(NULL_PEN)),
-                    oldBrush = SelectObject(dc, GetStockObject(DC_BRUSH));
-            SetDCBrushColor(dc, shade);
             int ht = limit(header * 3 / 10, 11, 16);
-            RoundRect(dc, r.left, cy - ht, r.right, cy + ht, 9, 9);
+            drawBadge(dc, (RECT){r.left, cy - ht, r.right, cy + ht}, shade, p->base);
             RECT symbol = {x, cy - d / 2, x + d, cy + (d + 1) / 2};
             toolbarSymbol(dc, symbol, shade, tone, PHYSICAL);
-            SelectObject(dc, oldBrush);
-            SelectObject(dc, oldPen);
             r.left = x + d;
             r.right -= 2;
             label(dc, r, bar, active ? L"RU" : L"Off", tone);
@@ -1560,7 +1577,7 @@ static void paint(HWND h) {
             toolbarSymbol(dc, symbol, bg, fg, k.action);
             continue;
         }
-        if (k.latin[0] && (physicalHook || size >= 38)) {
+        if (k.latin[0]) {
             int a = limit(size / 5, 9, 14);
             RECT corner = {r.left + 1, r.top + 1, r.left + a + 5, r.top + a + 4};
             label(dc, corner, hintFont, k.latin, p->ink);
