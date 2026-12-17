@@ -27,7 +27,7 @@ These are source findings unless a runtime check is explicitly recorded. Risk re
 
 The existing tray restoration message and retry timer handle Explorer restart. Check real Explorer, sign-out, startup approval, audio device loss, read-only fallback, duplicate launches, and GDI/USER counts after repeated resizing and Settings cycles on Windows. The keyboard normally leaves Alt+F4 with the focused destination. Never install a global close shortcut. Settings close should cancel its preview.
 
-## Editor proposal awaiting approval
+## Original editor proposal (approved)
 
 Keep one saved Custom arrangement. Multiple names add selection, rename and deletion decisions for a learner who usually practices one mapping. Import/export adds version negotiation and file validation. Revisit profiles if users need different devices or switch study sets. No punctuation editing in this iteration.
 
@@ -72,9 +72,9 @@ Prefer a Settings link to [View latest release](https://github.com/StikiStock/Ru
 
 An integrated check adds parsing, thread lifetime, failure states and network disclosure. The [public latest endpoint](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) worked without authentication. It excludes drafts and prereleases. Latest is a GitHub selection, so compare the tag numerically even on a successful response. The usual [anonymous limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) is 60 requests per IP per hour, shared behind NAT.
 
-If approved later, use one user-initiated worker with WinHTTP automatic proxy, default HTTPS checks, redirects disabled, a generic required User-Agent, no credentials or cookies, finite phase timeouts plus cancellation, a bounded response and a real JSON parser. Post only a result to the UI with a dialog generation check. Cancel on close without blocking typing. Accept optional v and three bounded decimal components, ignore valid build metadata, reject prereleases, overflow and malformed tags. Distinguish current/newer, offline, timeout, proxy/TLS, rate limit and invalid response. Never use a returned URL. Offer a separate click on the fixed GitHub URL. GitHub and intermediaries can see request metadata including IP. Estimate several KiB plus parser costs versus a small shell link. Neither option is enabled.
+If approved later, use one user-initiated worker with WinHTTP automatic proxy, default HTTPS checks, redirects disabled, a generic required User-Agent, no credentials or cookies, finite phase timeouts plus cancellation, a bounded response and a real JSON parser. Post only a result to the UI with a dialog generation check. Cancel on close without blocking typing. Accept optional v and three bounded decimal components, ignore valid build metadata, reject prereleases, overflow and malformed tags. Distinguish current/newer, offline, timeout, proxy/TLS, rate limit and invalid response. Never use a returned URL. Offer a separate click on the fixed GitHub URL. GitHub and intermediaries can see request metadata including IP. Estimate several KiB plus parser costs versus a small shell link. The browser link was implemented in milestone 2.
 
-## Website
+## Original website plan
 
 The public repository is eligible for free project Pages subject to account policies. Keep static files in website/ with relative paths. After design approval deploy just that directory from approved main changes via the official Pages Actions workflow with Pages write and OIDC permissions scoped to deployment. Avoid publishing the existing docs directory or mixing build products into main. A gh-pages branch is feasible but adds synchronization work. A custom domain can be verified and configured separately later. No workflow or deployment change now.
 
@@ -106,4 +106,18 @@ The button center moved from x=189 to x=296 on this 676×240 render. The shortcu
 
 ### Still open
 
-Test native Windows 10 and 11 before merging. Prioritize Explorer tray clicks/restart, sign-in and shutdown, modifier release transitions, AltGr, mixed-DPI dragging, size/position locks and snapping, keyboard-only navigation, registered shortcut collisions, read-only and old-profile migration, DWM corners, stress and repeated deletion across focus changes, opacity and system color changes, and GDI/handle counts over repeated sessions. The Wine environment had no usable audio device. Actual sound quality and native timing remain unknown. Custom layouts, in-app updates and deployment are pending decisions.
+Test native Windows 10 and 11 before merging. Prioritize Explorer tray clicks/restart, sign-in and shutdown, modifier release transitions, AltGr, mixed-DPI dragging, size/position locks and snapping, keyboard-only navigation, registered shortcut collisions, read-only and old-profile migration, DWM corners, stress and repeated deletion across focus changes, opacity and system color changes, and GDI/handle counts over repeated sessions. The Wine environment had no usable audio device. Actual sound quality and native timing remain unknown. See milestone 2 for the approved decisions.
+
+## Milestone 2
+
+The [official site](https://stikistock.github.io/RuKeyboard/) uses a website-only gh-pages branch with the root as its Pages source. The stable app screenshots show Bind mode on Phonetic with P held. To deploy a future approved revision, copy only website/ contents to the root of gh-pages. Never commit Windows test builds to that branch.
+
+[Editor](review/editor-final.png) · [Keyboard settings](review/settings-custom.png) · [Custom in physical mode](review/customsaved.png) · [General and version link](review/settings-general.png)
+
+One custom arrangement, 32-step undo/redo, native editor and manual release link are implemented. The version label shares the FileVersion resource string. The application opens a fixed HTTPS address via ShellExecuteW on click. No API requests, network timers or updater were added.
+
+Zig 0.13.0 builds measured 165,376 bytes normal and 164,352 bytes isolated. In Wine 10 a separate Win32 receiver matched 396 letter positions (three layouts × two input paths × two cases × 33). The Custom test reopened a saved mapping with swapped ё/й and ц/у. The mouse, drag and keyboard paths changed the preview. No editor input reached the receiver during the focus-controlled test. Checked Cancel, Save, reopening, the repeat and Shift+Enter paths, and Ctrl+Alt+K hide/restore. Bare Xvfb without a window manager showed stale windows despite the Win32 visibility flags. Adding Xfwm cleared this and the visual hide/restore test passed.
+
+Run the standalone test in tests/layout.c with the command in its header. It exercises old profiles, all placements of ё, malformed lengths and digits, duplicate or out-of-range indexes, preservation of unknown settings and preset switching. No test code ships in the app.
+
+Chromium exercised the static site at 320, 375, 768 and 1280 pixels across light and dark preferences. All 14 publicly served HTML, CSS, JS and image files matched the repository bytes. Browser association handling for the release link still needs a native Windows check, along with the Windows-specific items above.

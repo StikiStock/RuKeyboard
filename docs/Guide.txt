@@ -35,13 +35,35 @@ controls its font. An old Tahoma preference reverts to Segoe UI.
 
 Keyboard
 --------
-Choose Standard (ЙЦУКЕН) or Phonetic (QWERTY). Both layouts work without
+Choose Standard (ЙЦУКЕН), Phonetic (QWERTY) or Custom. All work without
 installing Russian in Windows. Choose when to display Latin hints in
 Settings > Keyboard. Enabled hints stay visible at every window size.
 Physical mode always shows hints, even when your preference is Off.
 
-Physical keyboard mode
-----------------------
+Custom layout
+-------------
+Select a preset in Settings > Keyboard, then click Customize to start your
+first layout. Choosing Custom for the first time also opens the editor.
+Once a layout exists, Edit custom opens it from any preset.
+
+* Click two letters to swap them or drag one onto another. The small
+  labels show US key positions. Only the 33 Russian letters can move.
+* Use arrow keys between letters and Space or Enter to select. Escape
+  clears a selection on the grid. Tab moves between groups of controls.
+* Use Standard and Use Phonetic copy a preset. Undo and Redo include
+  these changes. History is limited to 32 changes in this editing session.
+* The normal keyboard and physical remapping pause while editing.
+  Use layout previews the arrangement in Settings. Cancel in the editor
+  discards its draft. Save in Settings keeps changes. Cancel in Settings
+  restores the original arrangement and selection.
+
+Switching layouts or resetting defaults keeps the custom arrangement.
+Reset defaults selects Standard. If the stored arrangement is unreadable,
+RuKeyboard warns you and avoids using it. Back up the INI before replacing
+it. A newer layout may not be recognized by older builds.
+
+Physical keyboard mode (Bind mode)
+----------------------------------
 Click the keyboard icon in the top bar or press Ctrl+Alt+R. The
 button changes from Off to RU. Press it again to return to normal input.
 To change the global shortcut, open Settings > Keyboard, click the shortcut
@@ -80,6 +102,10 @@ elevated windows and apps that ignore Unicode input may not work.
 
 Updating
 --------
+Settings > General shows the installed version. View latest release opens
+the official GitHub release page in your default browser. Compare the
+versions there. RuKeyboard does not check automatically or download files.
+
 Choose Exit from the old tray icon. Extract RuKeyboard.exe into the same
 folder and start it. Leave RussianKeyboard.ini in place for the first run.
 RuKeyboard copies the settings to RuKeyboard.ini if it does not exist.
@@ -199,7 +225,7 @@ documents how to regenerate it with Python and fontTools.
 Verification
 ------------
 Built with Zig 0.13.0 for x86_64-windows-gnu. Checks under Wine 10 included
-both layouts, Shift+Enter, repeated Backspace, focus changes, quick double
+all three layouts, Shift+Enter, repeated Backspace, focus changes, quick double
 stress marks, hiding with Shift active, tray controls, shortcuts, tabs,
 opacity, lock menus, profile migration, theme selection and dragging. The test environment uses
 substitute system fonts. Native Windows 10/11, DWM rounding, mixed-DPI
