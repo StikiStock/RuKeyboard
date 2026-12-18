@@ -504,8 +504,18 @@ static void move_card(Card *c) {
     POINT next = {p.x - c->grab.x, p.y - c->grab.y};
     if (next.x == c->anchor.x && next.y == c->anchor.y)
         return;
+    // Keep room for the expanded card without redrawing or changing Z order.
+    MONITORINFO m = {sizeof(m)};
+    if (!GetMonitorInfoW(MonitorFromPoint(next, MONITOR_DEFAULTTONEAREST), &m))
+        return;
+    RECT r = m.rcWork;
+    next.x = max(r.left, min(next.x, r.right - scale(c, c == &player ? 334 : 356)));
+    next.y = max(r.top, min(next.y, r.bottom - scale(c, card_height(c, TRUE))));
+    if (next.x == c->anchor.x && next.y == c->anchor.y)
+        return;
     c->anchor = next;
-    position(c);
+    SetWindowPos(c->h, NULL, next.x, next.y, 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     Card *c = (Card *)GetWindowLongPtrW(h, GWLP_USERDATA);
@@ -570,8 +580,9 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (c->dragging) {
-            if (msg == WM_LBUTTONUP) {
+            if (msg == WM_MOUSEMOVE || msg == WM_LBUTTONUP)
                 move_card(c);
+            if (msg == WM_LBUTTONUP) {
                 c->dragging = FALSE;
                 KillTimer(h, 3);
                 ReleaseCapture();

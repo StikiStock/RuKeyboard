@@ -1977,8 +1977,10 @@ static void drag(HWND h, const POINT *buttonUp) {
         r.top = min(r.bottom - px(164), r.top + dy);
     if (edge & 8)
         r.bottom = max(r.top + px(164), r.bottom + dy);
-    SetWindowPos(h, NULL, r.left, r.top, r.right - r.left, r.bottom - r.top,
-                 SWP_NOACTIVATE | SWP_NOZORDER);
+    RECT current;
+    if (!GetWindowRect(h, &current) || !EqualRect(&r, &current))
+        SetWindowPos(h, NULL, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                     SWP_NOACTIVATE | SWP_NOZORDER | (edge == MOVE_WINDOW ? SWP_NOSIZE : 0));
     if (released) {
         KillTimer(h, 2);
         edge = 0;
@@ -2083,6 +2085,10 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     }
     case WM_MOUSEMOVE: {
+        if (edge && (wp & MK_LBUTTON)) {
+            drag(h, NULL);
+            return 0;
+        }
         if (!tracking) {
             TRACKMOUSEEVENT e = {sizeof(e), TME_LEAVE, h, 0};
             tracking = TrackMouseEvent(&e);
