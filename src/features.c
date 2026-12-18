@@ -14,6 +14,7 @@ typedef struct {
     BOOL controller;
 } Preferences;
 static Preferences active, draft;
+static Engine editing, approved;
 static HWND mainWindow;
 static LPCWSTR profile;
 static WCHAR defaultPath[MAX_PATH];
@@ -23,7 +24,7 @@ static LPCWSTR section[] = {L"Dictionary", L"Speech"};
 static Preferences defaults(void) {
     Preferences p = {.key = {HOT('D'), HOT('S')},
                      .display = {TRUE, TRUE, TRUE, FALSE, FALSE, TRUE},
-                     .speech = {.volume = 80, .pause = 1500, .repeats = 1},
+                     .speech = {.engine = {.hz = 22050}, .volume = 80, .pause = 1500, .repeats = 1},
                      .controller = TRUE};
     wcscpy(p.file, defaultPath);
     return p;
@@ -78,8 +79,17 @@ void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
         wcscpy(active.file, defaultPath);
     Speech *s = &active.speech;
     GetPrivateProfileStringW(section[1], L"Voice", L"", s->voice.name, 128, profile);
-    if (!wcsncmp(s->voice.name, L"Silero - ", 9))
+    if (!wcsncmp(s->voice.name, L"Silero - ", 9) || !wcscmp(s->voice.name, L"Piper - Denis"))
         s->voice.name[0] = 0;
+    Engine *e = &s->engine;
+    e->enabled = read_value(1, L"External", 0, 0, 1);
+    e->hz = read_value(1, L"SampleRate", 22050, 8000, 96000);
+    GetPrivateProfileStringW(section[1], L"Program", L"", e->exe, MAX_PATH, profile);
+    // A prefix preserves outer quotes when reading arguments from an INI file.
+    WCHAR args[513];
+    GetPrivateProfileStringW(section[1], L"Arguments", L"", args, ARRAYSIZE(args), profile);
+    if (*args == L':')
+        wcscpy(e->args, args + 1);
     s->rate = read_value(1, L"Rate", 0, -10, 10);
     s->volume = read_value(1, L"Volume", 80, 0, 100);
     s->repeats = read_value(1, L"RepeatCount", 1, 1, 20);
@@ -151,6 +161,18 @@ static void start(enum Task task, LPCWSTR text, Preferences prefs) {
     if (*slot) {
         popup_message(L"Still busy. Try again shortly.");
         return;
+    }
+    Engine *e = &prefs.speech.engine;
+    if ((task == PLAY || task == TEST) && e->enabled &&
+        (!approved.enabled || wcscmp(approved.exe, e->exe) || wcscmp(approved.args, e->args))) {
+        WCHAR msg[1024];
+        wsprintfW(msg, L"Allow this program to receive RuSpeak text this session?\n\n%ls\n%ls\n\n"
+                       L"Only allow a program and arguments you trust. It may send text online.",
+                  e->exe, e->args);
+        if (MessageBoxW(GetActiveWindow(), msg, L"External speech", MB_YESNO | MB_DEFBUTTON2 |
+                        MB_ICONWARNING) != IDYES || *slot)
+            return;
+        approved = *e;
     }
     Job *j = calloc(1, sizeof(*j));
     if (!j)
@@ -311,8 +333,15 @@ static void slider(HWND h, int id, int lo, int hi, int value) {
     SendDlgItemMessageW(h, id, TBM_SETRANGE, TRUE, MAKELPARAM(lo, hi));
     SendDlgItemMessageW(h, id, TBM_SETPOS, TRUE, value);
 }
+static void engine_state(HWND h) {
+    EnableWindow(GetDlgItem(h, 322), !editing.enabled);
+    EnableWindow(GetDlgItem(h, 323), !editing.enabled);
+    SetDlgItemTextW(h, 335, editing.enabled ? L"External..." : L"Advanced...");
+}
 void features_dialog(HWND h, BOOL reset) {
     Preferences p = reset ? defaults() : active;
+    editing = p.speech.engine;
+    engine_state(h);
     CheckDlgButton(h, 300, p.enabled[0]);
     CheckDlgButton(h, 320, p.enabled[1]);
     SendDlgItemMessageW(h, 301, HKM_SETHOTKEY, p.key[0], 0);
@@ -349,6 +378,7 @@ static BOOL read_dialog(HWND h) {
                               IsDlgButtonChecked(h, 306), IsDlgButtonChecked(h, 307),
                               IsDlgButtonChecked(h, 308), IsDlgButtonChecked(h, 309)};
     Speech *s = &draft.speech;
+    s->engine = editing;
     s->voice.name[0] = 0;
     if (SendDlgItemMessageW(h, 322, CB_GETCURSEL, 0, 0) > 0)
         GetDlgItemTextW(h, 322, s->voice.name, 128);
@@ -366,24 +396,65 @@ static BOOL read_dialog(HWND h) {
     MessageBoxW(h, L"Choose 1–20 plays and a pause of 0–60000 ms.", L"Speech", MB_ICONWARNING);
     return FALSE;
 }
-void features_command(HWND h, int id) {
-    if (id == 303) {
-        WCHAR path[MAX_PATH] = {0};
-        OPENFILENAMEW of = {sizeof(of)};
-        of.hwndOwner = h;
-        of.lpstrFilter = L"RuKeyboard dictionary\0*.dict\0";
-        of.lpstrFile = path;
-        of.nMaxFile = MAX_PATH;
-        of.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_DONTADDTORECENT;
-        // Do not pull the file picker into the keyboard-only startup path.
-        HMODULE module = LoadLibraryExW(L"comdlg32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        typedef BOOL(WINAPI * Picker)(LPOPENFILENAMEW);
-        Picker picker = module ? (Picker)GetProcAddress(module, "GetOpenFileNameW") : NULL;
-        if (picker && picker(&of))
-            SetDlgItemTextW(h, 302, path);
-        if (module)
-            FreeLibrary(module);
+static void browse(HWND h, int field, LPCWSTR filter) {
+    WCHAR path[MAX_PATH] = {0};
+    OPENFILENAMEW of = {sizeof(of)};
+    of.hwndOwner = h;
+    of.lpstrFilter = filter;
+    of.lpstrFile = path;
+    of.nMaxFile = MAX_PATH;
+    of.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_DONTADDTORECENT;
+    // Do not pull the file picker into the keyboard-only startup path.
+    HMODULE module = LoadLibraryExW(L"comdlg32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    typedef BOOL(WINAPI * Picker)(LPOPENFILENAMEW);
+    Picker picker = module ? (Picker)GetProcAddress(module, "GetOpenFileNameW") : NULL;
+    if (picker && picker(&of))
+        SetDlgItemTextW(h, field, path);
+    if (module)
+        FreeLibrary(module);
+}
+static INT_PTR CALLBACK advanced(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_INITDIALOG) {
+        CheckDlgButton(h, 401, editing.enabled);
+        SendDlgItemMessageW(h, 402, EM_SETLIMITTEXT, MAX_PATH - 1, 0);
+        SendDlgItemMessageW(h, 404, EM_SETLIMITTEXT, ARRAYSIZE(editing.args) - 1, 0);
+        SetDlgItemTextW(h, 402, editing.exe);
+        SetDlgItemTextW(h, 404, editing.args);
+        SetDlgItemInt(h, 405, editing.hz, FALSE);
+        return TRUE;
     }
+    if (msg != WM_COMMAND)
+        return FALSE;
+    switch (LOWORD(wp)) {
+    case 403:
+        browse(h, 402, L"Programs\0*.exe\0");
+        return TRUE;
+    case IDOK: {
+        Engine e = {0};
+        e.enabled = IsDlgButtonChecked(h, 401);
+        GetDlgItemTextW(h, 402, e.exe, MAX_PATH);
+        GetDlgItemTextW(h, 404, e.args, ARRAYSIZE(e.args));
+        e.hz = GetDlgItemInt(h, 405, NULL, FALSE);
+        if (e.enabled && !engine_valid(&e)) {
+            MessageBoxW(h, L"Choose a local EXE and enter a sample rate from 8000 to 96000 Hz.",
+                        L"Advanced speech", MB_ICONWARNING);
+            return TRUE;
+        }
+        editing = e;
+        EndDialog(h, IDOK);
+        return TRUE;
+    }
+    case IDCANCEL:
+        EndDialog(h, IDCANCEL);
+        return TRUE;
+    }
+    return FALSE;
+}
+void features_command(HWND h, int id) {
+    if (id == 303)
+        browse(h, 302, L"RuKeyboard dictionary\0*.dict\0");
+    if (id == 335 && DialogBoxW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(104), h, advanced) == IDOK)
+        engine_state(h);
     if (id == 323)
         start(LIST, NULL, active);
     if (id == 324) {
@@ -445,6 +516,10 @@ BOOL features_save(void) {
     }
     Display d = active.display;
     Speech s = active.speech;
+    WCHAR args[513] = L":";
+    wcscat(args, s.engine.args);
+    if (!s.engine.enabled)
+        approved.enabled = FALSE;
     return ok &&
            WritePrivateProfileStringW(
                section[0], L"File",
@@ -453,6 +528,10 @@ BOOL features_save(void) {
            put(0, L"ShowExamples", d.examples) && put(0, L"Cursor", d.cursor) &&
            put(0, L"Pinned", d.pinned) && put(0, L"Pronounce", d.pronounce) &&
            WritePrivateProfileStringW(section[1], L"Voice", s.voice.name, profile) &&
+           put(1, L"External", 0) &&
+           WritePrivateProfileStringW(section[1], L"Program", s.engine.exe, profile) &&
+           WritePrivateProfileStringW(section[1], L"Arguments", args, profile) &&
+           put(1, L"SampleRate", s.engine.hz) && put(1, L"External", s.engine.enabled) &&
            put(1, L"Rate", s.rate) && put(1, L"Volume", s.volume) &&
            put(1, L"RepeatCount", s.repeats) && put(1, L"PauseMs", s.pause) &&
            put(1, L"ShowController", active.controller);

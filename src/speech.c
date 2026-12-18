@@ -120,10 +120,7 @@ done:
 
 LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
                    SpeechProgress *progress) {
-    if (!list && !wcsncmp(config->voice.name, L"Piper - ", 8))
-        return piper_run(config, text, cancel, progress);
-    if (list)
-        piper_list(list);
-    LPCWSTR error = sapi_run(config, text, cancel, list, progress);
-    return list && list->count ? NULL : error;
+    if (!list && config->engine.enabled)
+        return external_run(config, text, cancel, progress);
+    return sapi_run(config, text, cancel, list, progress);
 }

@@ -69,7 +69,8 @@ BEGIN
  EDITTEXT 327,80,121,40,15,ES_NUMBER
  LTEXT "Pause (ms)",334,151,124,65,11
  EDITTEXT 328,216,121,60,15,ES_NUMBER
- AUTOCHECKBOX "Show playback controls and keep text until closed",329,14,146,265,14
+ AUTOCHECKBOX "Show controls and retain text until closed",329,14,146,196,14
+ PUSHBUTTON "Advanced...",335,214,145,62,17
  CONTROL "",231,"Static",SS_ETCHEDHORZ,10,171,270,1
  PUSHBUTTON "Reset defaults",232,10,179,73,15
  DEFPUSHBUTTON "Save",IDOK,184,179,45,15
@@ -111,4 +112,22 @@ BEGIN
  DEFPUSHBUTTON "Look up",IDOK,60,67,55,16
  PUSHBUTTON "Speak",402,119,67,55,16
  PUSHBUTTON "Cancel",IDCANCEL,178,67,52,16
+END
+
+104 DIALOGEX 0,0,310,178
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Advanced speech"
+FONT 9,"Segoe UI"
+BEGIN
+ AUTOCHECKBOX "Use an external program instead of Windows SAPI",401,10,9,290,14
+ LTEXT "Program (.exe)",406,10,29,280,11
+ EDITTEXT 402,10,41,235,15,ES_AUTOHSCROLL
+ PUSHBUTTON "Browse...",403,249,40,51,17
+ LTEXT "Arguments (optional, e.g. model and voice options)",407,10,63,290,11
+ EDITTEXT 404,10,75,290,15,ES_AUTOHSCROLL
+ LTEXT "Sample rate (Hz)",408,10,100,80,12
+ EDITTEXT 405,95,97,54,15,ES_NUMBER
+ LTEXT "The program receives your text as UTF-8 on stdin. It must return raw 16-bit mono PCM on stdout. Only use programs you trust.",409,10,119,290,29
+ DEFPUSHBUTTON "OK",IDOK,200,154,48,16
+ PUSHBUTTON "Cancel",IDCANCEL,252,154,48,16
 END

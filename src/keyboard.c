@@ -335,7 +335,7 @@ static void showTab(HWND h, int current) {
                                   {213, 212, 222, 223, 224, 233, 225, 234, 235},
                                   {226, 201, 202, 205, 211, 203, 227, 228, 229, 230},
                                   {300,301,302,303,304,305,306,307,308,309,310,311},
-                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334}};
+                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
@@ -554,6 +554,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case 303:
         case 323:
         case 324:
+        case 335:
             features_command(h, LOWORD(wp));
             return TRUE;
         case 235:

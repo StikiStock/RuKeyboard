@@ -5,7 +5,3 @@
 /openrussian/
 /tests/*.exe
 __pycache__/
-
-/tests/Piper/
-/cache/
-/Piper-RU-x64.zip
