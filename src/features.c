@@ -23,7 +23,7 @@ static LPCWSTR section[] = {L"Dictionary", L"Speech"};
 #define HOT(k) MAKEWORD(k, HOTKEYF_CONTROL | HOTKEYF_ALT)
 static Preferences defaults(void) {
     Preferences p = {.key = {HOT('D'), HOT('S')},
-                     .display = {TRUE, TRUE, TRUE, FALSE, FALSE, TRUE},
+                     .display = {TRUE, TRUE, TRUE, FALSE, FALSE, TRUE, TRUE},
                      .speech = {.engine = {.hz = 22050}, .volume = 80, .pause = 1500, .repeats = 1},
                      .controller = TRUE};
     wcscpy(p.file, defaultPath);
@@ -69,6 +69,7 @@ void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     }
     Display *d = &active.display;
     d->stress = read_value(0, L"ShowStress", 1, 0, 1);
+    d->transcription = read_value(0, L"ShowTranscription", 1, 0, 1);
     d->grammar = read_value(0, L"ShowGrammar", 1, 0, 1);
     d->examples = read_value(0, L"ShowExamples", 1, 0, 1);
     d->cursor = read_value(0, L"Cursor", 0, 0, 1);
@@ -349,6 +350,7 @@ void features_dialog(HWND h, BOOL reset) {
     SetDlgItemTextW(h, 302, p.file);
     SendDlgItemMessageW(h, 302, EM_SETLIMITTEXT, MAX_PATH - 1, 0);
     CheckDlgButton(h, 304, p.display.stress);
+    CheckDlgButton(h, 312, p.display.transcription);
     CheckDlgButton(h, 305, p.display.grammar);
     CheckDlgButton(h, 306, p.display.examples);
     CheckDlgButton(h, 307, p.display.cursor);
@@ -376,7 +378,8 @@ static BOOL read_dialog(HWND h) {
         wcscpy(draft.file, defaultPath);
     draft.display = (Display){IsDlgButtonChecked(h, 304), IsDlgButtonChecked(h, 305),
                               IsDlgButtonChecked(h, 306), IsDlgButtonChecked(h, 307),
-                              IsDlgButtonChecked(h, 308), IsDlgButtonChecked(h, 309)};
+                              IsDlgButtonChecked(h, 308), IsDlgButtonChecked(h, 309),
+                              IsDlgButtonChecked(h, 312)};
     Speech *s = &draft.speech;
     s->engine = editing;
     s->voice.name[0] = 0;
@@ -555,6 +558,7 @@ BOOL features_stage(LPCWSTR path) {
                section[0], L"File",
                !lstrcmpiW(draft.file, defaultPath) ? L"RuKeyboard.dict" : draft.file, path) &&
            put(path, 0, L"ShowStress", d.stress) && put(path, 0, L"ShowGrammar", d.grammar) &&
+           put(path, 0, L"ShowTranscription", d.transcription) &&
            put(path, 0, L"ShowExamples", d.examples) && put(path, 0, L"Cursor", d.cursor) &&
            put(path, 0, L"Pinned", d.pinned) && put(path, 0, L"Pronounce", d.pronounce) &&
            WritePrivateProfileStringW(section[1], L"Voice", s.voice.name, path) &&

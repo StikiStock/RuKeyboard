@@ -5,7 +5,7 @@ typedef struct {
     COLORREF base, ink, line, hover, selected, accent;
 } Palette;
 typedef struct {
-    BOOL stress, grammar, examples, cursor, pinned, pronounce;
+    BOOL stress, grammar, examples, cursor, pinned, pronounce, transcription;
 } Display;
 const Palette *palette(void);
 UINT window_dpi(HWND h);
