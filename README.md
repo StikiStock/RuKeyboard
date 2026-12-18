@@ -31,12 +31,12 @@ Click a text field in your editor, then press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> +
   <img src="docs/images/physical.png" width="676" alt="RU Bind on the Standard layout with the F key highlighting the Russian letter а">
 </p>
 
-<p align="center">
+<div align="center">
   | Layout | Type привет | Type замок |
   | --- | --- | --- |
   | Standard (ЙЦУКЕН) | `ghbdtn` | `pfvjr` |
   | Phonetic (QWERTY) | `priwet` | `zamok` |
-</p>
+</div>
 
 Switch layouts in **Settings → Keyboard**. On Phonetic, <kbd>W</kbd> types **в** and <kbd>V</kbd> types **ж**. To [create a custom layout](docs/review/editor-final.png), click **Customize**, swap letters, then choose **Use layout → Save**.
 
