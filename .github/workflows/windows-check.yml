@@ -1,0 +1,58 @@
+name: Windows build and transcription tests
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'data/RuKeyboard.dict'
+      - 'tools/dictionary.py'
+      - '.github/workflows/windows-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Zig 0.13.0
+        shell: pwsh
+        run: |
+          $index = Invoke-RestMethod https://ziglang.org/download/index.json
+          $build = $index.'0.13.0'.'x86_64-windows'
+          $zip = Join-Path $env:RUNNER_TEMP zig.zip
+          curl.exe -fsSL --retry 3 $build.tarball -o $zip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $zip).Hash -ne $build.shasum) {
+            throw 'Zig download or checksum failed'
+          }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP 'zig-windows-x86_64-0.13.0' >> $env:GITHUB_PATH
+      - name: Check starter dictionary and Cyrillic readings
+        shell: cmd
+        run: |
+          python tools\dictionary.py check.dict || exit /b 1
+          fc /b data\RuKeyboard.dict check.dict || exit /b 1
+          zig cc -std=c11 -Wall -Wextra -Werror src\phonetics.c tests\phonetics.c -o readings.exe || exit /b 1
+          readings.exe || exit /b 1
+      - name: Build both Windows variants
+        working-directory: src
+        shell: cmd
+        run: |
+          call build.cmd || exit /b 1
+          call build.cmd test || exit /b 1
+          if not exist RuKeyboard.exe exit /b 1
+          if not exist RuKeyboardTest.exe exit /b 1
+          copy /y ..\data\RuKeyboard.dict . || exit /b 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuKeyboardTest-windows-x64
+          path: |
+            src/RuKeyboardTest.exe
+            src/RuKeyboard.dict
+          if-no-files-found: error
+          retention-days: 7
