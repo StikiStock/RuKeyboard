@@ -5,7 +5,7 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 164 KiB release &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 209.5 KiB EXE &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
   <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="https://stikistock.github.io/RuKeyboard/">Website</a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -27,7 +27,9 @@ Keep Windows set to English. Click the keyboard button in the top bar or press *
 
 ![Physical mode showing the F key highlighted on the Russian letter а](docs/images/physical.png)
 
-Try typing `ghbdtn` on the standard layout to get **привет**. On the phonetic layout, type `privet`. Hold Shift for capitals. Ctrl, Alt and Windows shortcuts pass through, apart from the two shortcuts you assign to RuKeyboard.
+Try typing `ghbdtn` on the standard layout to get **привет**. On the phonetic layout, type `privet`. Hold Shift for capitals. Ctrl, Alt and Windows shortcuts pass through, apart from assigned RuKeyboard shortcuts.
+
+In Bind mode, press **/** for a period, **Shift + /** for a comma, or **backslash** after a vowel for a stress mark. These use the US keyboard positions on all three layouts. The comma and period keys keep their Russian letters.
 
 - Click **RU** or press **Ctrl+Alt+R** again to stop. Change or clear this shortcut under **Settings → Keyboard**.
 - Hiding the window suspends remapping. Showing it again resumes the mode. Every launch starts with physical mode off.
@@ -56,16 +58,16 @@ The handwritten font changes the key labels. Your text keeps the font of the app
 | Move or resize | Drag the top bar, an edge, or a corner |
 | Keep the keyboard in place | Right-click the top bar and select **Lock position** or **Lock size** |
 | Pick a theme | Click the palette to cycle, or right-click it for the list |
-| Hide or exit | **—** hides to the tray. Click the tray icon to toggle visibility. **×** exits |
+| Hide or exit | **—** hides to the tray. Click the tray icon to toggle visibility. **×** exits by default. Enable **Settings → General → Minimize to tray on close** to hide the dash and use **×** to minimize. Tray → Exit still quits |
 | Change the global shortcut | Open **Settings → General** |
 
 Choose from six themes or follow Windows. Set opacity from 20% to 100% and enable **Full opacity on hover** to make the keys easier to read when you reach for them.
 
 ## Optional Russian learning tools
 
-The current source includes two features that start disabled. In **Settings → Dictionary**,
-enable RuHover to look up selected words with Ctrl+Alt+D. Use the [starter dictionary](data/README.md)
-or select a larger local file. In **Settings → Speech**, enable RuSpeak to hear selected
+RuKeyboard 1.5.0 includes two features that start disabled. In **Settings → Dictionary**,
+enable RuHover to look up selected words with Ctrl+Alt+D. The ZIP includes a [starter dictionary](data/README.md)
+with 16 analyses. Keep your own dictionary if you already have one. In **Settings → Speech**, enable RuSpeak to hear selected
 text with Ctrl+Alt+S. Windows SAPI is the default. External speech programs are optional.
 
 [Setup, privacy and testing notes](docs/Experimental.md) · [Example lookup](docs/images/ruhover-dark.png)

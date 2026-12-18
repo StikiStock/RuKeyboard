@@ -95,6 +95,10 @@ Keys outside the three rows keep their normal function.
         я ч с м и т ь б ю
         з х ц ж б н м ь ю
 
+In Bind mode, use / for a period and Shift+/ for a comma. Press backslash
+after a vowel for a combining stress mark. Holding backslash adds only one
+mark. These bindings use US key positions on all three layouts.
+
 RuKeyboard uses a Windows keyboard hook only while physical mode is on
 and the window is visible. Hiding suspends it until the keyboard is shown.
 Using the mode shortcut while hidden shows the keyboard in RU mode.
@@ -109,12 +113,32 @@ and release pass through too. Release the key and press it again to resume
 Russian typing. Other layouts may have different printed key labels. Secure or
 elevated windows and apps that ignore Unicode input may not work.
 
+Optional learning tools
+-----------------------
+Both features start disabled. Select Russian text in an app that supports
+Windows UI Automation. If selection fails, use Enter Russian text from the
+tray menu after enabling a learning tool.
+
+- Settings > Dictionary > Enable RuHover. Save and press Ctrl+Alt+D to look
+  up a selection. The included RuKeyboard.dict is a starter with 16 analyses.
+  Try друзьями or замок. Pin cards to compare words.
+- Settings > Speech > Refresh. Choose an installed Russian SAPI voice and
+  press Test. Enable RuSpeak and save. Ctrl+Alt+S reads a selection. Press
+  again to stop. Adjust speed, volume, repetition and pauses in Speech.
+- Advanced speech is optional. Only allow trusted external programs. They
+  receive the text and may send it online. The playback controller retains
+  text until closed. Disable the controller to discard text after playback.
+
 Updating
 --------
 Settings > General shows the installed version. View latest release opens
 the official GitHub release page in your default browser. Compare the
 versions there. RuKeyboard does not check automatically or download files.
 
+For RuKeyboard 1.4.0, exit from the tray and replace only RuKeyboard.exe.
+Keep RuKeyboard.ini. Copy the starter dictionary only if you need it.
+
+For older RussianKeyboard installations, follow these steps.
 Choose Exit from the old tray icon. Extract RuKeyboard.exe into the same
 folder and start it. Leave RussianKeyboard.ini in place for the first run.
 RuKeyboard copies the settings to RuKeyboard.ini if it does not exist.
@@ -174,7 +198,9 @@ General and controls
   Reset size and position acts immediately, including from the tray.
 * The dash hides the keyboard in the notification area. Click the tray
   icon to toggle visibility. Right-click to access Settings or Exit. The
-  top-right X and the Exit menu command both quit RuKeyboard.
+  top-right X exits by default. Settings > General > Minimize to tray on
+  close removes the dash and makes X hide the keyboard. You can also
+  toggle this option from the tray menu. Tray > Exit always quits.
   Relaunching the program reveals a hidden instance.
 * Right-click the top bar or the tray icon for Lock position and Lock
   size. Both are independent and take effect immediately. Menu changes
@@ -202,7 +228,7 @@ Rebuild on Windows
    build.cmd
 
 3. The script compiles app.rc with the manifest, icons and embedded font, then compiles
-   keyboard.c and links src\RuKeyboard.exe. Keep the source in UTF-8.
+   the C modules and links src\RuKeyboard.exe. Keep the source in UTF-8.
    The first build can take several minutes while Zig populates its cache.
    Only the EXE is needed on the destination computer.
 
