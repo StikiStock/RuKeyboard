@@ -62,7 +62,7 @@ static int iconSize, headerVariant;
 enum { MIN_OPACITY = 20, LIGHT_ICON = 2, DARK_ICON = 3 };
 typedef struct {
     int opacity, zoom, hints;
-    BOOL opaqueHover, lockMove, lockSize, snap, sounds;
+    BOOL opaqueHover, lockMove, lockSize, snap, sounds, hideOnClose;
 } Options;
 static Options options, previousOptions;
 static UINT dpi = 96;
@@ -374,7 +374,7 @@ static void choices(HWND h, int id, LPCWSTR name) {
 static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 238, 222, 223, 224, 233, 225, 234, 235},
-                                  {226, 201, 202, 205, 203, 227, 228, 229, 230, 236, 237},
+                                  {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237},
                                   {300,301,302,303,304,305,306,307,308,309,310,311},
                                   {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
@@ -440,6 +440,7 @@ static void syncOptions(HWND h) {
     CheckDlgButton(h, 227, options.lockMove);
     CheckDlgButton(h, 228, options.lockSize);
     CheckDlgButton(h, 229, options.snap);
+    CheckDlgButton(h, 211, options.hideOnClose);
     SendDlgItemMessageW(h, 220, TBM_SETPOS, TRUE, options.opacity);
     SendDlgItemMessageW(h, 217, CB_SETCURSEL, options.zoom, 0);
     SendDlgItemMessageW(h, 223, CB_SETCURSEL, options.hints, 0);
@@ -478,7 +479,7 @@ static void restoreDefaults(HWND h) {
                     L"Save to keep the changes.",
                     TITLE, MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
         return;
-    options = (Options){100, 3, 0, FALSE, FALSE, FALSE, FALSE, FALSE};
+    options = (Options){.opacity = 100, .zoom = 3};
     corners = 2;
     theme = face = 0;
     bold = FALSE;
@@ -496,6 +497,7 @@ static void preview(HWND h) {
     options.hints = limit((int)SendDlgItemMessageW(h, 223, CB_GETCURSEL, 0, 0), 0, 2);
     options.sounds = IsDlgButtonChecked(h, 233) == BST_CHECKED;
     options.opaqueHover = IsDlgButtonChecked(h, 221) == BST_CHECKED;
+    options.hideOnClose = IsDlgButtonChecked(h, 211) == BST_CHECKED;
     options.snap = IsDlgButtonChecked(h, 229) == BST_CHECKED;
     options.lockMove = IsDlgButtonChecked(h, 227) == BST_CHECKED;
     options.lockSize = IsDlgButtonChecked(h, 228) == BST_CHECKED;
@@ -541,7 +543,7 @@ static BOOL stageSettings(WCHAR *path, WORD show, WORD mode) {
     if (!GetTempFileNameW(folder, L"rkb", 0, path))
         return FALSE;
     const struct { LPCWSTR name; int value; } values[] = {
-        {L"Opacity", options.opacity}, {L"Sounds", options.sounds},
+        {L"HideOnClose", options.hideOnClose}, {L"Opacity", options.opacity}, {L"Sounds", options.sounds},
         {L"Hover", options.opaqueHover}, {L"LetterSize", options.zoom},
         {L"Hints", options.hints}, {L"Snap", options.snap}, {L"LockMove", options.lockMove},
         {L"LockSize", options.lockSize}, {L"Shortcut", show}, {L"ModeKey", mode},
@@ -721,6 +723,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case 221:
         case 227:
         case 228:
+        case 211:
         case 229:
         case 210:
             if (HIWORD(wp) == BN_CLICKED)
@@ -1018,6 +1021,8 @@ static void menu(void) {
     AppendMenuW(m, MF_STRING, 2, L"Settings…");
     features_menu(m);
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(m, MF_STRING | (options.hideOnClose ? MF_CHECKED : 0), 4,
+                L"Minimize to tray on close");
     AppendMenuW(m, MF_STRING | (startup() ? MF_CHECKED : 0), 5, L"Launch on startup");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (options.lockMove ? MF_CHECKED : 0), 7, L"Lock position");
@@ -1043,6 +1048,16 @@ static void menu(void) {
         features_manual();
     if (cmd == 10)
         playback_stop();
+    if (cmd == 4) {
+        BOOL value = !options.hideOnClose;
+        if (writeInt(L"HideOnClose", value)) {
+            options.hideOnClose = previousOptions.hideOnClose = value;
+            if (dialog)
+                CheckDlgButton(dialog, 211, value);
+            refreshLayout();
+        } else
+            warn(mainWin, L"Could not save this setting.");
+    }
     if (cmd == 5) {
         if (!setStartup(!startup()))
             warn(mainWin, L"Windows could not change the startup setting.");
@@ -1295,9 +1310,12 @@ static void layout(int w, int h) {
     row = (h - header - pad) / 4;
     int x = pad, y = header, end = w - pad, b = header;
     int tw = max(88, min(120, 2 * unit));
-    add(end - 3 * b - tw, 0, tw, b, THEME, L"");
-    add(end - 3 * b, 0, b, b, SETTINGS, L"");
-    add(end - 2 * b, 0, b, b, HIDE, L"—");
+    int dash = options.hideOnClose ? 0 : b;
+    int gear = end - 2 * b - dash;
+    add(gear - tw, 0, tw, b, THEME, L"");
+    add(gear, 0, b, b, SETTINGS, L"");
+    // Empty rectangle keeps key and tooltip indexes stable without a hit target.
+    add(end - b - dash, 0, dash, b, HIDE, L"—");
     add(end - b, 0, b, b, QUIT, L"×");
     int modeWidth = limit(header * 17 / 10, 58, 86);
     add(modeLeft, 0, modeWidth, b, PHYSICAL, L"");
@@ -1628,7 +1646,7 @@ static void updateTips(HWND h) {
             text = L"Hide in tray";
             break;
         case QUIT:
-            text = L"Exit";
+            text = options.hideOnClose ? L"Minimize to tray" : L"Exit";
             break;
         case STRESS:
             text = L"Add a stress mark after a vowel";
@@ -1710,7 +1728,7 @@ static void paint(HWND h) {
         if (hover == i) {
             bg = i == down || active ? p->selected : p->hover;
             fg = p->accent;
-            if (k.action == QUIT) {
+            if (k.action == QUIT && !options.hideOnClose) {
                 bg = RGB(196, 48, 55);
                 fg = WHITE;
             }
@@ -2204,7 +2222,10 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             menu();
         return 0;
     case WM_CLOSE:
-        DestroyWindow(h);
+        if (options.hideOnClose && (added || registered))
+            hideKeyboard();
+        else
+            DestroyWindow(h);
         return 0;
     case WM_ENDSESSION:
         if (wp)
@@ -2281,7 +2302,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
                         !!readInt(L"LockMove", 0),
                         !!readInt(L"LockSize", 0),
                         !!readInt(L"Snap", 0),
-                        !!readInt(L"Sounds", 0)};
+                        !!readInt(L"Sounds", 0),
+                        !!readInt(L"HideOnClose", 0)};
     theme = limit(readInt(L"Theme", 0), 0, SYSTEM_THEME);
     int savedFont = readInt(L"Font", 0);
     for (int i = 0; i < ARRAYSIZE(fontIds); i++)

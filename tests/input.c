@@ -22,6 +22,15 @@ static int event(UINT flags) {
     return (int)translatePhysical(HC_ACTION, 0, (LPARAM)&k);
 }
 int main(void) {
+    for (int pass = 0; pass < 3; pass++) {
+        options.hideOnClose = pass == 1;
+        layout(676, 240);
+        POINT dash = {676 - pad - header - header / 2, header / 2};
+        POINT close = {676 - pad - header / 2, header / 2};
+        assert(hit(dash) >= 0 && hit(close) >= 0);
+        assert(keys[hit(dash)].action == (options.hideOnClose ? SETTINGS : HIDE));
+        assert(keys[hit(close)].action == QUIT && keys[4].action == PHYSICAL);
+    }
     physicalHook = (HHOOK)1;
     inserted = 2;
     UINT modifiers[] = {VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN};
