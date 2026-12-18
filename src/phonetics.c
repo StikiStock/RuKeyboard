@@ -19,7 +19,8 @@ static const struct {
     {L"сегодня", 3, L"[с’иво́дн’а]"}, {L"конечно", 3, L"[кан’э́шна]"},
     {L"людьми", 5, L"[л’уд’м’и́]"}, {L"детьми", 5, L"[д’ит’м’и́]"},
     {L"мне", 2, L"[мн’э́]"}, {L"сердце", 1, L"[с’э́рцэ]"},
-    {L"лестница", 1, L"[л’э́сн’ица]"}, {NULL, 0, NULL}
+    {L"лестница", 1, L"[л’э́сн’ица]"}, {L"здравствуй", 3, L"[здра́ствуй’]"},
+    {L"здравствуйте", 3, L"[здра́ствуй’т’и]"}, {NULL, 0, NULL}
 };
 
 void transcribe(const wchar_t *form, wchar_t out[TRANSCRIPTION_SIZE]) {
@@ -68,16 +69,28 @@ void transcribe(const wchar_t *form, wchar_t out[TRANSCRIPTION_SIZE]) {
         const wchar_t *pair = wcschr(pairs, ch);
         if (pair) {
             int index = (int)(pair - pairs) % 6;
-            if (!next || in(next, pairs + 6))
+            if (!next || in(next, pairs + 6) || in(next, L"хцчщ"))
                 ch = pairs[index + 6];
             else if (in(next, L"бгджз"))
                 ch = pairs[index];
         }
         sound[i] = in(ch, L"ьъ") ? next : ch;
     }
+    // Final unstressed -тся and -ться share a long affricate.
+    int ending = n;
+    if (n >= 4 && !wcscmp(word + n - 4, L"ться"))
+        ending -= 4;
+    else if (n >= 3 && !wcscmp(word + n - 3, L"тся"))
+        ending -= 3;
     wchar_t *p = out;
     *p++ = L'[';
     for (int i = 0; i < n; ++i) {
+        if (i == ending && stress < i) {
+            *p++ = L'ц';
+            *p++ = L':';
+            *p++ = L'а';
+            break;
+        }
         wchar_t ch = word[i], prev = i ? word[i - 1] : 0;
         if (in(ch, L"ьъ"))
             continue;

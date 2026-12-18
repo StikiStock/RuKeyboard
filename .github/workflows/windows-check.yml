@@ -30,7 +30,8 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Get-FileHash $zip).Hash -ne $build.shasum) {
             throw 'Zig download or checksum failed'
           }
-          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          tar.exe -xf $zip -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw "Zig extraction failed" }
           Join-Path $env:RUNNER_TEMP 'zig-windows-x86_64-0.13.0' >> $env:GITHUB_PATH
       - name: Check starter dictionary and Cyrillic readings
         shell: cmd
@@ -48,6 +49,9 @@ jobs:
           if not exist RuKeyboard.exe exit /b 1
           if not exist RuKeyboardTest.exe exit /b 1
           copy /y ..\data\RuKeyboard.dict . || exit /b 1
+      - name: Launch and close test keyboard
+        shell: pwsh
+        run: ./tests/windows-smoke.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: RuKeyboardTest-windows-x64
