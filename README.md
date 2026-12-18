@@ -4,108 +4,131 @@
     <img src="docs/images/logo-light.svg" width="56" height="56" alt="">
   </picture>
   <h1>RuKeyboard</h1>
-  <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 209.5 KiB EXE &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
-  <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="https://stikistock.github.io/RuKeyboard/">Website</a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
-    <img src="docs/images/light.png" alt="RuKeyboard with the standard Russian ЙЦУКЕН layout, punctuation and stress key" width="676">
-  </picture>
+  <p>Type Russian on your own keyboard with <strong>RU Bind</strong>.<br>
+  Select a word to check its stress, meaning, and grammar with <strong>RuHover</strong>.</p>
+  <p>Windows 10 &amp; 11 (x64) &nbsp; · &nbsp; Portable &nbsp; · &nbsp; Offline</p>
+  <p>
+    <strong><a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">Download for Windows (ZIP)</a></strong>
+    &nbsp; · &nbsp;
+    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip">Optional full dictionary (ZIP)</a>
+  </p>
+  <p>
+    <a href="#ru-bind">RU Bind</a> &nbsp; · &nbsp;
+    <a href="#ruhover-dictionary">RuHover dictionary</a> &nbsp; · &nbsp;
+    <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp;
+    <a href="https://stikistock.github.io/RuKeyboard/">Website</a> &nbsp; · &nbsp;
+    <a href="#build-from-source">Build from source</a>
+  </p>
 </div>
 
-## Try it in ten seconds
+Extract `RuKeyboard-windows-x64.zip` and run **RuKeyboard.exe**. You can keep Windows set to English. The app includes a starter dictionary so you can try RuHover right away.
 
-1. Download **RuKeyboard-windows-x64.zip** from [Releases](https://github.com/StikiStock/RuKeyboard/releases/latest), extract it, and run **RuKeyboard.exe**.
-2. Click a text field in your browser, chat app, or editor. Press letters on RuKeyboard. Each letter appears immediately, even if you drag off the key. Your cursor stays in the text field.
-3. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> to hide the keyboard. Press it again to bring it back. The top bar shows your active shortcut beside the logo.
+## RU Bind
 
-Try typing **молоко** and clicking **Ударение** after the last vowel. You’ll get **молоко́**. The stress mark is a combining acute accent, so its placement depends on the destination font.
+Click a text field in your editor, then press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>R</kbd>. The keyboard button changes from **Off** to **RU**. Follow the small Latin letters on the keys and watch each Russian letter light up as you type.
 
-## Use Bind mode with your physical keyboard
+<p align="center">
+  <img src="docs/images/physical.png" width="676" alt="RU Bind on the Standard layout with the F key highlighting the Russian letter а">
+</p>
 
-Keep Windows set to English. Click the keyboard button in the top bar or press **Ctrl+Alt+R**. When the button reads **RU**, use the small Latin letters as a guide. Each key lights up as you press it.
+| Layout | Type привет | Type замок |
+| --- | --- | --- |
+| Standard (ЙЦУКЕН) | `ghbdtn` | `pfvjr` |
+| Phonetic (QWERTY) | `priwet` | `zamok` |
 
-![Physical mode showing the F key highlighted on the Russian letter а](docs/images/physical.png)
+Switch layouts in **Settings → Keyboard**. On Phonetic, <kbd>W</kbd> types **в** and <kbd>V</kbd> types **ж**. To [create a custom layout](docs/review/editor-final.png), click **Customize**, swap letters, then choose **Use layout → Save**.
 
-Try typing `ghbdtn` on the standard layout to get **привет**. On the phonetic layout, type `privet`. Hold Shift for capitals. Ctrl, Alt and Windows shortcuts pass through, apart from assigned RuKeyboard shortcuts.
+On all three layouts, use <kbd>/</kbd> for a period, <kbd>Shift</kbd> + <kbd>/</kbd> for a comma, and <kbd>&#92;</kbd> after a vowel for a stress mark, as in **молоко́**. These shortcuts use US key positions.
 
-In Bind mode, press **/** for a period, **Shift + /** for a comma, or **backslash** after a vowel for a stress mark. These use the US keyboard positions on all three layouts. The comma and period keys keep their Russian letters.
+Click **RU** or press **Ctrl+Alt+R** again to switch back. **Ctrl+Alt+K** hides the keyboard and pauses RU Bind until you show it again. Each launch starts with RU Bind off.
 
-- Click **RU** or press **Ctrl+Alt+R** again to stop. Change or clear this shortcut under **Settings → Keyboard**.
-- Hiding the window suspends remapping. Showing it again resumes the mode. Every launch starts with physical mode off.
-- Physical mode uses a Windows keyboard hook only while active and visible. It works across apps and does not log or transmit text. Turn it off before typing passwords or sharing sensitive input, since pressed keys are highlighted onscreen.
+## RuHover dictionary
 
-## Choose a layout
+Does **замок** mean *castle* or *lock*? The stress tells you which.
 
-**Standard** follows the Russian ЙЦУКЕН keyboard. **Phonetic** places Russian letters near their QWERTY equivalents. Choose **Settings → Keyboard → Latin key hints** to show hints on the phonetic layout, on all layouts, or never. Enabled hints remain visible at every window size.
+1. Open **Settings → Dictionary**, check **Enable RuHover**, and click **Save**.
+2. Type **замок** in your editor, select it, and press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd>.
+3. Use the arrows on the card to compare **за́мок** (*castle*) and **замо́к** (*lock*).
 
-**Custom** is available in this development build. Open **Settings → Keyboard → Customize** and click two letters or drag one onto another to swap them. Undo with **Ctrl+Z** and redo with **Ctrl+Y**. Choose **Use layout**, then **Save**. [See the editor](docs/review/editor-m3.png).
+Try **друзьями** next. RuHover shows the dictionary form **друг** (*friend*) and identifies **друзья́ми** as the instrumental plural. Click **Example** to see it in a sentence. **Pin** keeps a card open while you look up another word.
+
+<p align="center">
+  <img src="docs/images/ruhover-dark.png" width="356" alt="The second reading of замок shows замо́к, meaning lock">
+  <img src="docs/images/ruhover.png" width="356" alt="Pinned card for друзья́ми showing друг and the example Я гуля́ю с друзья́ми, meaning I’m walking with friends">
+</p>
+
+RuHover works even when the keyboard is hidden. If an app doesn’t share your selection, right-click the tray icon and choose **Enter Russian text…**.
+
+### Get the full dictionary
+
+The starter dictionary includes 16 readings across a handful of words. For everyday reading, [download the full offline dictionary](https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip).
+
+- **New installation** — Exit RuKeyboard and extract `RuKeyboard.dict` beside `RuKeyboard.exe`, replacing the starter file. Reopen RuKeyboard.
+- **Keeping an existing dictionary** — Extract the new file to a different folder and select it in **Settings → Dictionary**.
+
+## More ways to use RuKeyboard
+
+- **On-screen typing** — Click a text field, then click the Russian keys. The cursor stays in your app. Click **Ударение** after a vowel to add stress.
+- **RuSpeak** — In **Settings → Speech**, choose an installed Russian Windows SAPI voice, enable RuSpeak, and save. Select text and press **Ctrl+Alt+S** to listen. Press again to stop. [Speech setup and privacy](docs/Experimental.md)
+- **Appearance** — Choose from six themes or follow Windows. Handwritten labels change how the keys look. Your app controls the font of the text you type.
+
+<details>
+<summary>Keyboard previews and everyday controls</summary>
 
 | Phonetic with Latin hints | Handwritten letters |
 | :---: | :---: |
 | ![Phonetic layout in Mist](docs/images/phonetic.png) | ![Handwritten Cyrillic keys in Dusk](docs/images/handwriting.png) |
 
-The handwritten font changes the key labels. Your text keeps the font of the app you’re typing in.
-
-## Everyday controls
-
-| To do this | Use |
+| Action | Control |
 | --- | --- |
-| Capitalize one letter or several | **Shift** for one letter, **Caps** for several |
-| Start a new line in a chat | **Shift**, then **Enter** in apps that support Shift+Enter |
-| Turn on typing and Backspace sounds | **Settings → Keyboard → Play key sounds** (off by default) |
-| Delete several characters | Hold **Backspace**. Move off the key to stop |
-| Move or resize | Drag the top bar, an edge, or a corner |
-| Keep the keyboard in place | Right-click the top bar and select **Lock position** or **Lock size** |
-| Pick a theme | Click the palette to cycle, or right-click it for the list |
-| Hide or exit | **—** hides to the tray. Click the tray icon to toggle visibility. **×** exits by default. Enable **Settings → General → Minimize to tray on close** to hide the dash and use **×** to minimize. Tray → Exit still quits |
-| Change the global shortcut | Open **Settings → General** |
+| Capitalize letters | Click **Shift** for one letter or **Caps** for several |
+| Start a new line in chat | Click **Shift**, then **Enter** in apps that support Shift+Enter |
+| Delete several characters | Hold **Backspace** and move off the key to stop |
+| Change Latin hints or key sounds | **Settings → Keyboard**. RU Bind always shows hints |
+| Move, resize, or lock | Drag the top bar, an edge, or a corner. Right-click the top bar to lock position or size |
+| Change shortcuts | **Settings → Keyboard** for RU Bind or **Settings → General** for show/hide |
+| Hide or exit | **—** hides the keyboard. **×** exits unless **Minimize to tray on close** is enabled in **Settings → General**. **Tray → Exit** always quits |
 
-Choose from six themes or follow Windows. Set opacity from 20% to 100% and enable **Full opacity on hover** to make the keys easier to read when you reach for them.
+</details>
 
-## Optional Russian learning tools
+## Privacy and portability
 
-RuKeyboard 1.5.0 includes two features that start disabled. In **Settings → Dictionary**,
-enable RuHover to look up selected words with Ctrl+Alt+D. The ZIP includes a [starter dictionary](data/README.md)
-with 16 analyses. Keep your own dictionary if you already have one. In **Settings → Speech**, enable RuSpeak to hear selected
-text with Ctrl+Alt+S. Windows SAPI is the default. External speech programs are optional.
+RuKeyboard works without a Russian language pack or separate runtime. RU Bind uses a Windows keyboard hook only while active and visible. It doesn’t log or transmit keystrokes. **Turn it off before entering passwords** because the highlighted keys are visible on screen.
 
-[Setup, privacy and testing notes](docs/Experimental.md) · [Example lookup](docs/images/ruhover-dark.png)
-
-## Portability and privacy
-
-RuKeyboard runs from a single executable. It uses Windows Unicode input and leaves the clipboard untouched. It works offline without a Russian language pack or a separate runtime.
-
-Settings live in `RuKeyboard.ini` beside the executable, or in `%LOCALAPPDATA%` if the folder is read-only. **View latest release** in General opens GitHub in your browser only when clicked. **Launch on startup** is optional. Disable it before moving the executable.
-
-**Upgrading from RussianKeyboard?** Exit the previous version from the tray, then run RuKeyboard in the same folder. It imports your existing settings on first launch.
+RuHover reads selected text on request through Windows UI Automation. Typing and lookups leave the clipboard alone unless you click **Copy** on a card. RuHover and RuSpeak are off by default. Optional external speech programs receive selected text and may send it online.
 
 <details>
-<summary>Windows compatibility and download verification</summary>
+<summary>Settings, upgrades, and Windows compatibility</summary>
 
-The executable is unsigned, so Windows SmartScreen may show a warning. To check the extracted file, run this in PowerShell in its folder and compare the result with the SHA-256 on the release page.
+Settings live in `RuKeyboard.ini` beside the executable, or in `%LOCALAPPDATA%` if the folder is read-only. Disable **Launch on startup** before moving the executable.
+
+To upgrade, exit from the tray and replace only `RuKeyboard.exe`. Keep your INI and dictionary. If you’re upgrading from RussianKeyboard, run RuKeyboard in the same folder to import the old settings.
+
+The executable is unsigned, so Windows SmartScreen may show a warning. Run this in PowerShell in the extracted folder and compare the result with the executable’s SHA-256 on the [release page](https://github.com/StikiStock/RuKeyboard/releases/latest).
 
 ```powershell
 Get-FileHash .\RuKeyboard.exe -Algorithm SHA256
 ```
 
-Windows may block input into elevated or secure windows. Some games and custom text fields ignore Unicode input. Rounded window corners depend on Windows 11 and compositor support.
-
-Screenshots and automated checks use Wine 10. Native Windows fonts and window borders may differ.
+Windows may block input into elevated or secure windows. Some games and custom text fields ignore Unicode input. Screenshots and automated checks use Wine 10. Native Windows fonts and borders may differ.
 
 </details>
 
 ## Build from source
 
-Install [Zig 0.13.0](https://ziglang.org/download/#release-0.13.0) and put `zig.exe` on your PATH. From the repository root in Windows Command Prompt, run
+Install [Zig 0.13.0](https://ziglang.org/download/#release-0.13.0) and put `zig.exe` on your PATH. Open Windows Command Prompt at the repository root and run these commands.
 
 ```bat
 cd src
 build.cmd
 ```
 
-The build produces `src\RuKeyboard.exe`. Use `build.cmd test` for a separate `RuKeyboardTest.exe` and INI. Exit the stable copy first to avoid shortcut conflicts. The C source uses the Win32 API. Icons, manifest, and font are embedded at build time. See the [build notes](docs/Guide.txt) for optional asset regeneration.
+The build produces `src\RuKeyboard.exe`. To try RuHover, copy [the starter dictionary](data/RuKeyboard.dict) beside the executable or select a dictionary in Settings.
+
+Use `build.cmd test` for a separate `RuKeyboardTest.exe` and INI. Exit the stable copy first to avoid shortcut conflicts. See the [build notes](docs/Guide.txt) for asset regeneration and the [dictionary guide](data/README.md) for building the full dictionary.
 
 ## Credits
 
-The keyboard layout was inspired by [OpenRussian](https://en.openrussian.org/). RK Hand is a renamed subset of Marck Script by Denis Masharov and Marck Fogel, distributed under the [SIL Open Font License 1.1](src/OFL.txt).
+The keyboard layout was inspired by [OpenRussian](https://en.openrussian.org/). The [full dictionary](data/README.md#attribution-for-the-large-dictionary) adapts OpenRussian data under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+RK Hand is a renamed subset of Marck Script by Denis Masharov and Marck Fogel, distributed under the [SIL Open Font License 1.1](src/OFL.txt).
