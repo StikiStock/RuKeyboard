@@ -2,6 +2,7 @@
 #include "popup.h"
 #include "selection.h"
 #include "russian.h"
+#include "phonetics.h"
 #include <windowsx.h>
 #include <strsafe.h>
 
@@ -18,6 +19,7 @@ typedef struct Card {
     POINT grab;
     int gloss, grammar, example, translation;
     Display options;
+    WCHAR transcription[TRANSCRIPTION_SIZE];
     POINT anchor;
     LONG above;
     Results *data;
@@ -49,6 +51,9 @@ static void measure_entry(Card *c) {
     if (!c->data)
         return;
     WCHAR(*f)[512] = c->data->entries[c->page].field;
+    c->transcription[0] = 0;
+    if (c->options.transcription)
+        transcribe(f[FORM], c->transcription);
     HDC dc = GetDC(c->h);
     HFONT bold = make_font(c, 2), normal = make_font(c, 0);
     HGDIOBJ old = SelectObject(dc, bold);
@@ -70,7 +75,7 @@ static BOOL different_form(Card *c) {
     return *f[LEMMA] && wcscmp(f[FORM], f[LEMMA]) != 0;
 }
 static int gloss_y(Card *c) {
-    return different_form(c) ? 105 : 78;
+    return (different_form(c) ? 105 : 78) + (*c->transcription ? 24 : 0);
 }
 static int toolbar(Card *c) {
     return gloss_y(c) + 11 + c->gloss + (c->grammar ? c->grammar + 8 : 0);
@@ -367,11 +372,14 @@ static void paint(Card *c) {
             }
             line(&a, 264, 2, 54, 30, 0, c->pin ? L"Unpin" : L"Pin", PIN);
             line(&a, 14, 39, 268, 34, 1, form, 0);
+            int offset = *c->transcription ? 24 : 0;
+            if (offset)
+                line(&a, 14, 73, 328, 23, 0, c->transcription, 0);
             if (different_form(c)) {
-                line(&a, 14, 74, 125, 24, 0, L"Dictionary form", 0);
-                line(&a, 142, 74, o.pronounce ? 135 : 200, 24, 2, lemma, 0);
+                line(&a, 14, 74 + offset, 125, 24, 0, L"Dictionary form", 0);
+                line(&a, 142, 74 + offset, o.pronounce ? 135 : 200, 24, 2, lemma, 0);
                 if (o.pronounce)
-                    line(&a, 282, 72, 64, 26, 0, L"Play", PLAYLEMMA);
+                    line(&a, 282, 72 + offset, 64, 26, 0, L"Play", PLAYLEMMA);
             }
             if (o.pronounce)
                 line(&a, 282, 41, 64, 28, 0, L"Play", PLAYFORM);
@@ -504,8 +512,18 @@ static void move_card(Card *c) {
     POINT next = {p.x - c->grab.x, p.y - c->grab.y};
     if (next.x == c->anchor.x && next.y == c->anchor.y)
         return;
+    // Keep room for the expanded card without redrawing or changing Z order.
+    MONITORINFO m = {sizeof(m)};
+    if (!GetMonitorInfoW(MonitorFromPoint(next, MONITOR_DEFAULTTONEAREST), &m))
+        return;
+    RECT r = m.rcWork;
+    next.x = max(r.left, min(next.x, r.right - scale(c, c == &player ? 334 : 356)));
+    next.y = max(r.top, min(next.y, r.bottom - scale(c, card_height(c, TRUE))));
+    if (next.x == c->anchor.x && next.y == c->anchor.y)
+        return;
     c->anchor = next;
-    position(c);
+    SetWindowPos(c->h, NULL, next.x, next.y, 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     Card *c = (Card *)GetWindowLongPtrW(h, GWLP_USERDATA);
@@ -570,8 +588,9 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (c->dragging) {
-            if (msg == WM_LBUTTONUP) {
+            if (msg == WM_MOUSEMOVE || msg == WM_LBUTTONUP)
                 move_card(c);
+            if (msg == WM_LBUTTONUP) {
                 c->dragging = FALSE;
                 KillTimer(h, 3);
                 ReleaseCapture();

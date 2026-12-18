@@ -1,8 +1,8 @@
 # Optional dictionary
 
-The checked-in **starter** is a small curated fixture with 16 analyses. Copy
+The checked-in **starter** is a small curated fixture with 17 analyses. Copy
 `RuKeyboard.dict` beside the keyboard EXE or select it in Settings → Dictionary.
-Try друзьями, людьми, детьми, книгами, шёл, мне, замок, мука, плачу,
+Try язык, друзьями, людьми, детьми, книгами, шёл, мне, замок, мука, плачу,
 кто-нибудь, все and всё. The two spellings of все share a search key.
 The example for друзьями comes from the project brief.
 
@@ -54,3 +54,21 @@ Rows are sorted by normalized key then remaining fields. The reader maps
 a local file up to 512 MiB read-only, binary searches, bounds checks accessed
 fields, copies up to 24 analyses, and unmaps before displaying them. A plus
 after the count means more records exist. Use trusted local files only.
+
+## RuHover transcription
+
+Settings → Dictionary → Show phonetic transcription displays an approximate
+Cyrillic reading under the selected form, for example язы́к [й’изы́к].
+The option defaults to on. Hiding stress on the spelling leaves the reading
+intact. Switch between за́мок and замо́к to compare vowel reduction.
+
+The app generates the reading offline from the selected form. Existing
+dictionaries work without conversion. For multisyllabic words the engine
+needs a combining acute or a single ё. It skips compounds and conflicting
+stress marks. It uses simplified school notation. Loanwords, consonant
+clusters, unstressed endings and irregular pronunciations can be inaccurate.
+Audio and copied dictionary text still use the original fields.
+
+Run the portable regression suite from the repository root with
+`cc -std=c11 -Wall -Wextra src/phonetics.c tests/phonetics.c -o phonetics-test`
+and `./phonetics-test`.

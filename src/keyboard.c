@@ -375,7 +375,7 @@ static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 238, 222, 223, 224, 233, 225, 234, 235},
                                   {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237},
-                                  {300,301,302,303,304,305,306,307,308,309,310,311},
+                                  {300,301,302,303,304,305,306,307,308,309,310,311,312},
                                   {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
@@ -1977,8 +1977,10 @@ static void drag(HWND h, const POINT *buttonUp) {
         r.top = min(r.bottom - px(164), r.top + dy);
     if (edge & 8)
         r.bottom = max(r.top + px(164), r.bottom + dy);
-    SetWindowPos(h, NULL, r.left, r.top, r.right - r.left, r.bottom - r.top,
-                 SWP_NOACTIVATE | SWP_NOZORDER);
+    RECT current;
+    if (!GetWindowRect(h, &current) || !EqualRect(&r, &current))
+        SetWindowPos(h, NULL, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                     SWP_NOACTIVATE | SWP_NOZORDER | (edge == MOVE_WINDOW ? SWP_NOSIZE : 0));
     if (released) {
         KillTimer(h, 2);
         edge = 0;
@@ -2083,6 +2085,10 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     }
     case WM_MOUSEMOVE: {
+        if (edge && (wp & MK_LBUTTON)) {
+            drag(h, NULL);
+            return 0;
+        }
         if (!tracking) {
             TRACKMOUSEEVENT e = {sizeof(e), TME_LEAVE, h, 0};
             tracking = TrackMouseEvent(&e);

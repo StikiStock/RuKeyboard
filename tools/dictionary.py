@@ -15,6 +15,7 @@ HASHES = {
 }
 # Small reviewed starter set. Each form can have multiple records.
 STARTER = [
+    ("язы́к", "язы́к", "language, tongue", "Noun · Masculine · Singular · Nominative or accusative"),
     ("друзья́ми", "друг", "friend", "Noun · Masculine · Plural · Instrumental",
      "Я гуля́ю с друзья́ми.", "I'm walking with friends."),
     ("людьми́", "челове́к", "person", "Noun · Masculine · Plural · Instrumental"),

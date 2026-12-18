@@ -68,6 +68,7 @@ BEGIN
  AUTOCHECKBOX "Place near cursor",307,145,111,130,13
  AUTOCHECKBOX "Pin new lookups",308,14,133,130,13
  AUTOCHECKBOX "Allow pronunciation",309,145,133,130,13
+ AUTOCHECKBOX "Show phonetic transcription",312,14,153,190,13
  AUTOCHECKBOX "Enable RuSpeak",320,14,32,115,13
  LTEXT "Shortcut",330,138,33,42,11
  CONTROL "",321,"msctls_hotkey32",WS_TABSTOP | WS_BORDER,180,31,96,15
