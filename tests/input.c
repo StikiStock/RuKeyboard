@@ -3,8 +3,10 @@
 #include <windows.h>
 #include <assert.h>
 #include <stdio.h>
+static WCHAR emitted;
 static UINT modifierDown, inserted, calls, lastFlags;
 static UINT inject(UINT count, INPUT *keys, int size) {
+    emitted = keys[0].ki.wScan;
     calls++;
     lastFlags = keys[0].ki.dwFlags;
     return min(count, inserted);
@@ -33,10 +35,35 @@ int main(void) {
     }
     physicalHook = (HHOOK)1;
     inserted = 2;
+    KBDLLHOOKSTRUCT punctuation = {.vkCode = VK_OEM_2, .scanCode = 0x35};
+    for (int i = STANDARD; i <= CUSTOM; i++) {
+        mapping.selected = i;
+        for (int shifted = 0; shifted < 2; shifted++) {
+            hardwareShift = shifted;
+            hardwareCaps = TRUE;
+            punctuation.flags = 0;
+            assert(translatePhysical(0, 0, (LPARAM)&punctuation));
+            assert(emitted == (shifted ? ',' : '.'));
+            punctuation.flags = LLKHF_UP;
+            assert(translatePhysical(0, 0, (LPARAM)&punctuation));
+        }
+    }
+    hardwareShift = hardwareCaps = FALSE;
+    mapping.selected = STANDARD;
+    punctuation = (KBDLLHOOKSTRUCT){.vkCode = VK_OEM_5, .scanCode = 0x2b};
+    calls = 0;
+    assert(translatePhysical(0, 0, (LPARAM)&punctuation) && emitted == 0x301);
+    assert(translatePhysical(0, 0, (LPARAM)&punctuation) && calls == 1);
+    punctuation.flags = LLKHF_UP;
+    assert(translatePhysical(0, 0, (LPARAM)&punctuation));
     UINT modifiers[] = {VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN};
     for (int i = 0; i < ARRAYSIZE(modifiers); ++i) {
         assert(event(0) && event(0));
         modifierDown = modifiers[i];
+        punctuation.flags = 0;
+        assert(!translatePhysical(0, 0, (LPARAM)&punctuation));
+        punctuation.flags = LLKHF_UP;
+        assert(!translatePhysical(0, 0, (LPARAM)&punctuation));
         assert(!event(0));
         modifierDown = 0;
         assert(!event(0) && !event(LLKHF_UP));

@@ -851,7 +851,7 @@ static BOOL isHeld(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
 static BOOL bypassModifiers(void) {
     return isHeld(VK_CONTROL) || isHeld(VK_MENU) || isHeld(VK_LWIN) || isHeld(VK_RWIN);
 }
-// This callback only translates the displayed letter positions. No text is collected.
+// This callback translates letters, punctuation and the combining stress mark. No text is collected.
 // Rendering and audio are dispatched after the hook returns.
 static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
     if (code != HC_ACTION || !physicalHook)
@@ -912,37 +912,47 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
         PostMessageW(mainWin, PHYSICAL_FEEDBACK, scan, sound);
         return CallNextHookEx(NULL, code, event, data);
     }
-    for (int r = 0; r < 3; r++)
-        for (int c = 0; scans[r][c]; c++) {
-            if (scans[r][c] != scan)
-                continue;
-            if (bypass)
-                goto forward;
-            WCHAR letter[2] = {activeLayout()->letters[rowStart[r] + c], 0};
-            if (upperCase())
-                CharUpperBuffW(letter, 1);
-            INPUT pair[2] = {0};
-            pair[0].type = INPUT_KEYBOARD;
-            pair[0].ki.wScan = letter[0];
-            pair[0].ki.dwFlags = KEYEVENTF_UNICODE;
-            pair[1] = pair[0];
-            pair[1].ki.dwFlags |= KEYEVENTF_KEYUP;
-            UINT sent = SendInput(2, pair, sizeof(INPUT));
-            if (!sent)
-                goto forward;
-            if (sent == 1)
-                SendInput(1, pair + 1, sizeof(INPUT));
-            accentFocus = NULL;
-            routes[scan] = TRANSLATED;
-            shift = FALSE;
-            PostMessageW(mainWin, PHYSICAL_FEEDBACK, scan, 1);
-            return 1;
-        forward:
-            if (routes[scan] == TRANSLATED)
-                PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, 0);
-            routes[scan] = FORWARDED;
-            return CallNextHookEx(NULL, code, event, data);
-        }
+    // US slash and backslash positions are free in all three arrangements.
+    WCHAR symbol = 0;
+    if (scan == 0x35)
+        symbol = (hardwareShift || shift) ? L',' : L'.';
+    else if (scan == 0x2b && (!hardwareShift || routes[scan] == TRANSLATED))
+        symbol = 0x0301;
+    else {
+        for (int r = 0; r < 3 && !symbol; r++)
+            for (int c = 0; scans[r][c]; c++)
+                if (scans[r][c] == scan) {
+                    symbol = activeLayout()->letters[rowStart[r] + c];
+                    if (upperCase())
+                        CharUpperBuffW(&symbol, 1);
+                    break;
+                }
+    }
+    if (!symbol || bypass)
+        goto forward;
+    // Auto-repeat must not stack combining accents on a single vowel.
+    if (symbol == 0x0301 && routes[scan] == TRANSLATED)
+        return 1;
+    INPUT pair[2] = {0};
+    pair[0].type = INPUT_KEYBOARD;
+    pair[0].ki.wScan = symbol;
+    pair[0].ki.dwFlags = KEYEVENTF_UNICODE;
+    pair[1] = pair[0];
+    pair[1].ki.dwFlags |= KEYEVENTF_KEYUP;
+    UINT sent = SendInput(2, pair, sizeof(INPUT));
+    if (!sent)
+        goto forward;
+    if (sent == 1)
+        SendInput(1, pair + 1, sizeof(INPUT));
+    accentFocus = NULL;
+    routes[scan] = TRANSLATED;
+    shift = FALSE;
+    PostMessageW(mainWin, PHYSICAL_FEEDBACK, scan, 1);
+    return 1;
+forward:
+    if (routes[scan] == TRANSLATED)
+        PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, 0);
+    routes[scan] = FORWARDED;
     return CallNextHookEx(NULL, code, event, data);
 }
 static void suspendPhysical(void) {
@@ -1363,6 +1373,7 @@ static void layout(int w, int h) {
         x += unit;
     }
     add(x, y, end - x, bottom, STRESS, unit < 43 ? L"Ударение" : L"а́  Ударение");
+    keys[count - 1].scan = 0x2b;
 }
 static void fill(HDC dc, RECT r, COLORREF color) {
     SetDCBrushColor(dc, color);
@@ -1629,7 +1640,7 @@ static void updateTips(HWND h) {
     lstrcatW(modeTip, physicalHook
         ? L"Return to normal typing."
         : L"Type Russian with your physical keyboard.\r\n"
-          L"US QWERTY positions work with any Windows layout.");
+          L"US positions: / period, Shift+/ comma, backslash stress.");
     for (int i = 0; i < count; i++) {
         LPWSTR text = NULL;
         switch (keys[i].action) {
@@ -1649,7 +1660,7 @@ static void updateTips(HWND h) {
             text = options.hideOnClose ? L"Minimize to tray" : L"Exit";
             break;
         case STRESS:
-            text = L"Add a stress mark after a vowel";
+            text = L"Add a stress mark after a vowel (backslash in Bind mode)";
             break;
         case BACK:
             text = L"Backspace. Hold to repeat.";
