@@ -1,5 +1,5 @@
 // Exercise the real callback with synthetic events. No hook or real input is used.
-// zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests/input.c -lgdi32 -lcomctl32 -ldwmapi -lwinmm -o input-test.exe
+// From the repository root run tests\check.cmd to build with all keyboard modules.
 #include <windows.h>
 #include <assert.h>
 #include <stdio.h>

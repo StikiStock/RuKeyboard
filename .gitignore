@@ -1,0 +1,7 @@
+/src/*.exe
+/src/*.res
+/src/*.ini
+/src/*.dict
+/openrussian/
+/tests/*.exe
+__pycache__/

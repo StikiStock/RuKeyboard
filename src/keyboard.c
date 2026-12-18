@@ -8,6 +8,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <wchar.h>
+#include "features.h"
 
 #define TRAY (WM_APP + 1)
 #define DEFAULT_KEY MAKEWORD('K', HOTKEYF_CONTROL | HOTKEYF_ALT)
@@ -68,12 +69,11 @@ static UINT dpi = 96;
 static int px(int value) { return MulDiv(value, dpi, 96); }
 static HWND focusedControl(void);
 static void updateTips(HWND h);
-static void updateDpi(HWND h) {
+UINT window_dpi(HWND h) {
     typedef UINT(WINAPI * DpiFn)(HWND);
     DpiFn fn = (DpiFn)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
-    dpi = fn ? fn(h) : 96;
-    if (!dpi)
-        dpi = 96;
+    UINT value = fn ? fn(h) : 96;
+    return value ? value : 96;
 }
 
 #define WINFLAG 16
@@ -276,10 +276,6 @@ static BOOL bindKey(WORD k) {
     return TRUE;
 }
 
-typedef struct {
-    LPCWSTR name;
-    COLORREF base, ink, line, hover, selected, accent;
-} Palette;
 #define C(x) RGB((0x##x >> 16) & 255, (0x##x >> 8) & 255, 0x##x & 255)
 static const Palette themes[] = {
     {L"White", C(ffffff), C(465364), C(cdd4de), C(eef3f9), C(dbeafe), C(1556a2)},
@@ -300,7 +296,7 @@ static void checkSystemTheme(void) {
                  L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &light, &n);
     systemTheme = light ? 0 : 5;
 }
-static const Palette *palette(void) { return &themes[theme == SYSTEM_THEME ? systemTheme : theme]; }
+const Palette *palette(void) { return &themes[theme == SYSTEM_THEME ? systemTheme : theme]; }
 static const int scales[] = {70, 80, 90, 100, 110, 120, 130, 140};
 
 #include "layout.h"
@@ -313,7 +309,7 @@ static int modeLeft;
 static WCHAR shortcutLabel[110];
 static void layout(int w, int h);
 // Only the desktop compositor rounds the window. Unsupported builds stay square.
-static void shape(HWND h) {
+void shape(HWND h) {
     DWORD pref = corners == 0 ? 1 : corners == 1 ? 3 : 2;
     static int windows11 = -1;
     if (windows11 < 0) {
@@ -349,6 +345,7 @@ static void resetPosition(void) {
     saveRect();
 }
 static void refreshLayout(void) {
+    popup_refresh();
     RECT r;
     GetClientRect(mainWin, &r);
     layout(r.right, r.bottom);
@@ -375,15 +372,17 @@ static void choices(HWND h, int id, LPCWSTR name) {
 }
 
 static void showTab(HWND h, int current) {
-    static const int ids[][15] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
+    static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 238, 222, 223, 224, 233, 225, 234, 235},
-                                  {226, 201, 202, 205, 203, 227, 228, 229, 230, 236, 237}};
-    for (int page = 0; page < 3; page++)
+                                  {226, 201, 202, 205, 203, 227, 228, 229, 230, 236, 237},
+                                  {300,301,302,303,304,305,306,307,308,309,310,311},
+                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335}};
+    for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
     InvalidateRect(h, NULL, TRUE);
 }
-static LPCWSTR captions[] = {L"Appearance", L"Keyboard", L"General"};
+static LPCWSTR captions[] = {L"Appearance", L"Keyboard", L"General", L"Dictionary", L"Speech"};
 static void drawTab(const DRAWITEMSTRUCT *item) {
     if (item->itemID >= ARRAYSIZE(captions))
         return;
@@ -415,7 +414,7 @@ static void drawTab(const DRAWITEMSTRUCT *item) {
 }
 static void initTabs(HWND h) {
     HWND tab = GetDlgItem(h, 200);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < ARRAYSIZE(captions); i++) {
         TCITEMW item = {0};
         item.mask = TCIF_TEXT;
         item.pszText = (LPWSTR)captions[i];
@@ -423,7 +422,7 @@ static void initTabs(HWND h) {
     }
     RECT r;
     GetClientRect(tab, &r);
-    SendMessageW(tab, TCM_SETITEMSIZE, 0, MAKELPARAM((r.right - 12) / 3, max(16, r.bottom - 2)));
+    SendMessageW(tab, TCM_SETITEMSIZE, 0, MAKELPARAM((r.right - 12) / ARRAYSIZE(captions), max(16, r.bottom - 2)));
     showTab(h, 0);
 }
 static void updatePercent(HWND h) {
@@ -453,6 +452,7 @@ static void syncOptions(HWND h) {
 }
 static void initExtras(HWND h) {
     previousOptions = options;
+    features_dialog(h, FALSE);
     initTabs(h);
     SendDlgItemMessageW(h, 220, TBM_SETRANGE, TRUE, MAKELPARAM(MIN_OPACITY, 100));
     SendDlgItemMessageW(h, 220, TBM_SETPAGESIZE, 0, 5);
@@ -484,6 +484,7 @@ static void restoreDefaults(HWND h) {
     bold = FALSE;
     mapping.selected = STANDARD;
     SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, MODE_DEFAULT, 0);
+    features_dialog(h, TRUE);
     showKey(h, DEFAULT_KEY);
     CheckDlgButton(h, 203, BST_UNCHECKED);
     syncOptions(h);
@@ -546,7 +547,7 @@ static BOOL stageSettings(WCHAR *path, WORD show, WORD mode) {
         {L"LockSize", options.lockSize}, {L"Shortcut", show}, {L"ModeKey", mode},
         {L"Theme", theme}, {L"Font", fontIds[face]}, {L"Bold", bold}, {L"Corners", corners}
     };
-    BOOL ok = CopyFileW(ini, path, FALSE);
+    BOOL ok = CopyFileW(ini, path, FALSE) && features_stage(path);
     for (int i = 0; ok && i < ARRAYSIZE(values); i++)
         ok = writeProfileInt(path, values[i].name, values[i].value);
     if (ok && saveLayout(path)) {
@@ -691,6 +692,12 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case 303:
+        case 323:
+        case 324:
+        case 335:
+            features_command(h, LOWORD(wp));
+            return TRUE;
         case 238:
             editLayout(h);
             return TRUE;
@@ -775,8 +782,13 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
                 return TRUE;
             preview(h);
-            if (!commitSettings(h, k, nextMode))
+            if (!features_prepare(h, k, nextMode))
                 return TRUE;
+            if (!commitSettings(h, k, nextMode)) {
+                features_rollback();
+                return TRUE;
+            }
+            features_commit();
             finishSettings(h, TRUE);
             return TRUE;
         }
@@ -1004,6 +1016,7 @@ static void menu(void) {
     GetCursorPos(&p);
     AppendMenuW(m, MF_STRING, 1, IsWindowVisible(mainWin) ? L"Hide keyboard" : L"Show keyboard");
     AppendMenuW(m, MF_STRING, 2, L"Settings…");
+    features_menu(m);
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (startup() ? MF_CHECKED : 0), 5, L"Launch on startup");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -1026,6 +1039,10 @@ static void menu(void) {
         toggle();
     if (cmd == 2)
         settings();
+    if (cmd == 9)
+        features_manual();
+    if (cmd == 10)
+        playback_stop();
     if (cmd == 5) {
         if (!setStartup(!startup()))
             warn(mainWin, L"Windows could not change the startup setting.");
@@ -1176,6 +1193,7 @@ static BOOL sendKey(WORD vk, WORD unicode, BOOL withShift) {
 // All printable characters go through Unicode packets, independent of input language.
 static void chooseTheme(int selection) {
     theme = selection;
+    popup_refresh();
     if (dialog)
         SendDlgItemMessageW(dialog, 206, CB_SETCURSEL, theme, 0);
     else if (!writeInt(L"Theme", theme))
@@ -1996,6 +2014,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SYSCOLORCHANGE:
     case WM_SETTINGCHANGE:
         checkSystemTheme();
+        popup_refresh();
         if (h == mainWin)
             refreshIcons(h);
         InvalidateRect(h, NULL, FALSE);
@@ -2128,6 +2147,10 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     case WM_TIMER:
+        if (wp == LEARN_TIMER) {
+            features_tick(dialog);
+            return 0;
+        }
         if (wp == LIGHT_TIMER) {
             KillTimer(h, LIGHT_TIMER);
             InvalidateRect(h, NULL, FALSE);
@@ -2148,6 +2171,8 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 toggle();
             return 0;
         }
+        if (features_key(wp, recording))
+            return 0;
         if (modeId && wp == modeId) {
             if (dialog && recording) {
                 showKey(dialog, modeKey);
@@ -2189,6 +2214,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         KillTimer(h, 1);
         KillTimer(h, 2);
         suspendPhysical();
+        features_shutdown();
         setModeKey(0);
         closeAudio(h);
         stopBackspace(h);
@@ -2277,7 +2303,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
                               WS_POPUP, 0, 0, 676, 240, NULL, NULL, inst, NULL);
     if (!mainWin)
         return 1;
-    updateDpi(mainWin);
+    dpi = window_dpi(mainWin);
     place();
     applyOpacity(mainWin);
     shape(mainWin);
@@ -2313,6 +2339,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
                           L"change the shortcut in Settings > Keyboard.");
     }
     updateTips(mainWin);
+    features_init(mainWin, ini, exe);
     if (lstrcmpiW(args, L"/tray") || !registered || !added)
         ShowWindow(mainWin, SW_SHOWNOACTIVATE);
     MSG msg;

@@ -5,7 +5,7 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p>Type Russian without switching your keyboard layout.</p>
-  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 164 KiB &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
+  <p><strong>Windows 10 &amp; 11 · x64</strong> &nbsp; / &nbsp; 164 KiB release &nbsp; / &nbsp; Portable &nbsp; / &nbsp; Offline</p>
   <p><a href="https://github.com/StikiStock/RuKeyboard/releases/latest"><strong>Download for Windows</strong></a> &nbsp; · &nbsp; <a href="https://stikistock.github.io/RuKeyboard/">Website</a> &nbsp; · &nbsp; <a href="docs/Guide.txt">User guide</a> &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -60,6 +60,15 @@ The handwritten font changes the key labels. Your text keeps the font of the app
 | Change the global shortcut | Open **Settings → General** |
 
 Choose from six themes or follow Windows. Set opacity from 20% to 100% and enable **Full opacity on hover** to make the keys easier to read when you reach for them.
+
+## Optional Russian learning tools
+
+The current source includes two features that start disabled. In **Settings → Dictionary**,
+enable RuHover to look up selected words with Ctrl+Alt+D. Use the [starter dictionary](data/README.md)
+or select a larger local file. In **Settings → Speech**, enable RuSpeak to hear selected
+text with Ctrl+Alt+S. Windows SAPI is the default. External speech programs are optional.
+
+[Setup, privacy and testing notes](docs/Experimental.md) · [Example lookup](docs/images/ruhover-dark.png)
 
 ## Portability and privacy
 
