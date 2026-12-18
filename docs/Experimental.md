@@ -4,38 +4,41 @@ This branch builds an experimental Windows x64 application. The stable release a
 its profile are separate. The original [keyboard guide](Guide.txt) still describes
 keyboard controls. Use the build instructions and filenames below for this branch.
 
-## Optional Piper voice
+## External speech programs
 
-1. Close the keyboard and extract both Windows x64 ZIPs into one local folder.
-   Check that `Piper\piper.exe` and `Piper\ru_RU-denis-medium.onnx` sit one
-   folder below `RuKeyboard-Experimental.exe`. No Python or GPU is required.
-2. Open **Settings → Speech → Refresh**, select **Piper - Denis** and press
-   **Test**. A second press while busy cancels. Enable **RuSpeak** and **Save**.
-3. Select a Russian phrase and press **Ctrl+Alt+S**. Automatic uses desktop
-   SAPI. Old Silero selections reset to Automatic on startup. You can remove
-   the old Silero folder after closing the previous build.
+Windows SAPI is the default. No extra downloads are needed for an installed
+Russian SAPI voice. Existing SAPI selections are preserved. Old Piper and
+Silero selections return to Automatic. No external program starts in SAPI mode.
 
-The optional pack is about 78 MiB. If synthesis fails, check the folder layout
-and Microsoft's [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-Only use trusted packs. The native C keyboard launches the bundled Piper
-executable on first use. Its CPU model stays in memory between requests until
-the keyboard exits or synthesis is interrupted. Exit the keyboard to unload
-the pack before removing or replacing it.
+For a compatible local engine, open **Settings → Speech → Advanced**.
+Enable the external program, browse to its EXE, enter its fixed arguments and
+sample rate, then click **OK → Test**. Review the executable and arguments
+before allowing text to be sent. Click **Save** to keep the settings.
+To return to SAPI, open **External**, clear the checkbox, click **OK** and
+**Save**. The regular voice picker and Refresh apply only to SAPI.
 
-Text and 22,050 Hz mono audio pass through private Windows pipes. Piper runs
-offline. Repeats reuse the generated audio. Rate also changes pitch. Short
-phrases work best. Playback waits for the entire selection to render, up to
-32 MiB of audio. Each chunk has a 60-second timeout. Check stress, names,
-numbers and mixed-language text by ear.
+The program runs with your permissions and receives the selected text. It can
+save or transmit that text. Only use trusted programs and arguments. RuSpeak
+asks for confirmation on first use each session and when the command changes.
+Arguments are stored in the experimental INI. Do not enter credentials.
 
-The [Denis model card](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/denis/medium/MODEL_CARD)
-lists a CC0 dataset. See Piper/NOTICE.txt for credits and config changes.
-To rebuild, run `python voice/build.py cache` from the repository root with
-Python 3.11+. This fetches hash-pinned dependencies and writes
-`Piper-RU-x64.zip` and `Piper-Sources.zip`. Keep the source archive available
-alongside the pack. Extract the pack inside `tests` before running
-`tests\check.cmd` to test synthesis, process reuse and cancellation.
-Without the pack the test checks missing-pack handling.
+### Program interface
+
+- RuSpeak starts the EXE directly in its own folder once per request. Use
+  double quotes around argument paths containing spaces. No shell is involved.
+- Read one UTF-8 line from standard input followed by EOF. Control characters
+  in the selection are converted to spaces.
+- Write only signed 16-bit little-endian mono PCM to standard output at the
+  configured rate (8000–96000 Hz). Use binary mode. No WAV header or logging.
+  Standard error is discarded. Exit with code zero on success.
+- Audio must be under 32 MiB and generation must finish within 120 seconds.
+  Playback starts after synthesis. Repeats reuse the audio. Rate changes pitch.
+  The external process exits after each request, so model loading time may recur.
+
+For the previous Denis pack, browse to `Piper\piper.exe`, enter
+`-m ru_RU-denis-medium.onnx --output_raw` and use **22050 Hz**.
+Other models need their own arguments and sample rates. A library or model
+file alone, including Silero, needs an adapter implementing this interface.
 
 ## Try it
 
@@ -56,7 +59,7 @@ Without the pack the test checks missing-pack handling.
    **Enter Russian text…**. Type with the on-screen keyboard or paste text
    yourself. This dialog takes focus. It also works when UI Automation fails.
 4. In Settings → Speech choose **Refresh** to list installed Russian desktop
-   SAPI voices and the optional Piper voice. Test a voice, enable **RuSpeak**, then Save. Select a phrase
+   SAPI voices. Test a voice, enable **RuSpeak**, then Save. Select a phrase
    and press **Ctrl+Alt+S**. Press again to cancel. Both global shortcuts work
    with the keyboard hidden. Use Ctrl or Alt in custom learning shortcuts.
 5. Drag the RuSpeak label to move the playback controls. The status shows
