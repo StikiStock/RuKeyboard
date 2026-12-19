@@ -120,11 +120,14 @@ Windows UI Automation. If selection fails, use Enter Russian text from the
 tray menu after enabling a learning tool.
 
 - Settings > Dictionary > Enable RuHover. Save and press Ctrl+Alt+D to look
-  up a selection. The included RuKeyboard.dict is a starter with 16 analyses.
+  up a selection. The included RuKeyboard.dict is a starter with 17 analyses.
+  Show phonetic transcription adds an approximate reading below the word.
+  Spoken text omits written stress marks. The voice chooses the stress.
   Try друзьями or замок. Pin cards to compare words.
 - Settings > Speech > Refresh. Choose an installed Russian SAPI voice and
   press Test. Enable RuSpeak and save. Ctrl+Alt+S reads a selection. Press
   again to stop. Adjust speed, volume, repetition and pauses in Speech.
+  Pause requests a word boundary with Windows SAPI. Timing varies by voice.
 - Advanced speech is optional. Only allow trusted external programs. They
   receive the text and may send it online. The playback controller retains
   text until closed. Disable the controller to discard text after playback.
