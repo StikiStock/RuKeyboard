@@ -79,7 +79,7 @@ Hover over the button to see the active shortcut. If the shortcut is
 cleared or unavailable, use the button to enable the mode.
 
 On a US QWERTY keyboard, each row below shows physical positions followed
-by Standard and Phonetic output. Try ghbdtn (Standard) or privet (Phonetic)
+by Standard and Phonetic output. Try ghbdtn (Standard) or priwet (Phonetic)
 to type привет. A held Shift or Caps Lock changes the displayed case.
 Keys outside the three rows keep their normal function.
 

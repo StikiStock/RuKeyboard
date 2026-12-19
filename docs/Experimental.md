@@ -62,7 +62,8 @@ file alone, including Silero, needs an adapter implementing this interface.
    and press **Ctrl+Alt+S**. Press again to cancel. Both global shortcuts work
    with the keyboard hidden. Use Ctrl or Alt in custom learning shortcuts.
 5. Drag the RuSpeak label to move the playback controls. The status shows
-   the current repetition or the upcoming one during the wait. **Pause** and
+   the current repetition or the upcoming one during the wait. Windows SAPI voices
+   with word events show the current word. Other voices show a text preview. **Pause** and
    **Resume** control speech and the wait between repeats. **Stop** ends the run.
    Choose **Replay** to start again or × to stop and clear the replay text.
    Disable the controller in Speech to discard text after playback.
@@ -76,15 +77,15 @@ copy ..\data\RuKeyboard.dict .
 RuKeyboard.exe
 ```
 
-The optional file above is a **16-analysis starter**. Skip the copy if a larger
+The optional file above is a **17-analysis starter**. Skip the copy if a larger
 file is already installed. See [dictionary preparation and attribution](../data/README.md)
 for the full OpenRussian build. The keyboard and RuSpeak work without either file.
 
 | Expanded example | Second reading of замок |
 | --- | --- |
-| ![RuHover in White](images/ruhover.png) | ![RuHover in Dark](images/ruhover-dark.png) |
+| ![RuHover in Mist](images/friends-mist.png) | ![RuHover in Dark](images/lock-dark.png) |
 
-Screenshots use Wine 10 with a substitute system font. A lemma is the
+The previews above use the Windows renderer. A lemma is the
 dictionary form of a word. For example, **друзьями** has the dictionary
 form **друг**. When the two differ, the card shows a separate dictionary
 form row. Use **Play** beside the form or sentence you want to hear.
@@ -105,7 +106,8 @@ link and static text. The reader accepts an explicit UI Automation NotSupported
 result for these types. Password flags, failed privacy queries and unknown
 password state on edit controls still block reading. The enclosing element of
 the selected range is checked before requesting text. The app does not simulate
-Copy or read the clipboard. If a site does not expose a range, use manual entry.
+Copy or automatically read the clipboard. If a site does not expose a range,
+type in the fallback dialog or click **Paste** to insert text you copied.
 
 ## Isolation and privacy
 
