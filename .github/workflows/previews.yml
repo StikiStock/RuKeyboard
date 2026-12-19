@@ -1,0 +1,50 @@
+name: Render documentation previews
+on:
+  push:
+    branches: [docs/render-windows-previews]
+    paths: ['render.py', '.github/workflows/previews.yml']
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Zig 0.13.0
+        shell: pwsh
+        run: |
+          $index = Invoke-RestMethod https://ziglang.org/download/index.json
+          $build = $index.'0.13.0'.'x86_64-windows'
+          $zip = Join-Path $env:RUNNER_TEMP zig.zip
+          curl.exe -fsSL --retry 3 $build.tarball -o $zip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $zip).Hash -ne $build.shasum) {
+            throw 'Zig download or checksum failed'
+          }
+          tar.exe -xf $zip -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw "Zig extraction failed" }
+          Join-Path $env:RUNNER_TEMP 'zig-windows-x86_64-0.13.0' >> $env:GITHUB_PATH
+      - name: Render app controls
+        working-directory: src
+        shell: cmd
+        run: |
+          mkdir out
+          python ..\render.py || exit /b 1
+          call build.cmd test || exit /b 1
+          start "" /wait RuKeyboardTest.exe
+          if errorlevel 1 exit /b 1
+      - name: Export lossless PNGs
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          mkdir samples
+          foreach ($item in (Get-ChildItem src/out/*.bmp)) {
+            $b = [System.Drawing.Bitmap]::new($item.FullName)
+            $b.Save("$PWD/samples/$($item.BaseName).png",[Drawing.Imaging.ImageFormat]::Png)
+            $b.Dispose()
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add samples
+          git commit -m "Render native GDI previews for README review"
+          git push origin HEAD:refs/heads/docs/render-windows-previews
