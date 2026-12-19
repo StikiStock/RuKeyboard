@@ -52,6 +52,8 @@ Does **замок** mean *castle* or *lock*? The stress tells you which.
 2. Type **замок** in your editor, select it, and press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd>.
 3. Use the arrows on the card to compare **за́мок** (*castle*) and **замо́к** (*lock*).
 
+Try **язык** to see **язы́к [й’изы́к]**. Settings → Dictionary → Show phonetic transcription toggles this approximate reading. Play sends plain spelling to the voice, which chooses its own stress. RuSpeak requests a pause between words with Windows SAPI. Timing depends on the voice.
+
 Try **друзьями** next. RuHover shows the dictionary form **друг** (*friend*) and identifies **друзья́ми** as the instrumental plural. Click **Example** to see it in a sentence. **Pin** keeps a card open while you look up another word.
 
 <p align="center">
@@ -63,7 +65,7 @@ RuHover works even when the keyboard is hidden. If an app doesn’t share your s
 
 ### Get the full dictionary
 
-The starter dictionary includes 16 readings across a handful of words. For everyday reading, [download the full offline dictionary](https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip).
+The starter dictionary includes 17 readings across a handful of words. For everyday reading, [download the full offline dictionary](https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip).
 
 - **New installation** — Exit RuKeyboard and extract `RuKeyboard.dict` beside `RuKeyboard.exe`, replacing the starter file. Reopen RuKeyboard.
 - **Keeping an existing dictionary** — Extract the new file to a different folder and select it in **Settings → Dictionary**.

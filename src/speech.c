@@ -51,7 +51,7 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
                 WaitForSingleObject(cancel, 35);
                 continue;
             }
-            HRESULT hr = ISpVoice_WaitUntilDone(voice, 35);
+            HRESULT hr = ISpVoice_WaitUntilDone(voice, 15);
             if (FAILED(hr))
                 return FALSE;
             if (hr != S_FALSE)
@@ -104,6 +104,9 @@ static LPCWSTR sapi_run(const Speech *config, LPCWSTR text, HANDLE cancel, Voice
         FAILED(ISpVoice_SetVoice(voice, chosen)) || FAILED(ISpVoice_SetRate(voice, config->rate)) ||
         FAILED(ISpVoice_SetVolume(voice, (USHORT)config->volume)))
         goto done;
+    // Pause follows the voice's alert boundary. Keep the engine default if
+    // word events are unsupported, so playback remains available.
+    ISpVoice_SetAlertBoundary(voice, SPEI_WORD_BOUNDARY);
     if (!play(voice, config, text, cancel, progress))
         goto done;
     error = NULL;

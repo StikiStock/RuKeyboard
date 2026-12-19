@@ -1,5 +1,8 @@
 name: Windows build and transcription tests
 on:
+  push:
+    branches: [main]
+    paths: ['docs/releases/v1.6.0.md']
   pull_request:
     paths:
       - 'src/**'
@@ -40,6 +43,10 @@ jobs:
           fc /b data\RuKeyboard.dict check.dict || exit /b 1
           zig cc -std=c11 -Wall -Wextra -Werror src\phonetics.c tests\phonetics.c -o readings.exe || exit /b 1
           readings.exe || exit /b 1
+          zig cc -std=c11 -Wall -Wextra -Werror tests\speech_text.c -o speech-text.exe || exit /b 1
+          speech-text.exe || exit /b 1
+          zig cc tests\sapi-boundary.c -lole32 -o boundary.exe || exit /b 1
+          boundary.exe || exit /b 1
       - name: Build both Windows variants
         working-directory: src
         shell: cmd
@@ -60,3 +67,48 @@ jobs:
             src/RuKeyboard.dict
           if-no-files-found: error
           retention-days: 7
+      - name: Stage portable package
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and (Get-Item src/RuKeyboard.exe).VersionInfo.FileVersion -ne '1.6.0.0') { throw 'Incorrect release version' }
+          mkdir portable
+          Copy-Item src/RuKeyboard.exe,src/RuKeyboard.dict,src/OFL.txt,docs/Guide.txt portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuKeyboard-windows-x64
+          path: portable/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: RuKeyboard-windows-x64
+          path: portable
+      - name: Publish v1.6.0 with both downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v1.6.0 >/dev/null 2>&1 || git ls-remote --exit-code origin refs/tags/v1.6.0; then
+            echo "v1.6.0 already exists. Leaving it unchanged."
+            exit 1
+          fi
+          gh release download --pattern RuKeyboard-dictionary.zip
+          unzip -tq RuKeyboard-dictionary.zip
+          (cd portable && zip -q ../RuKeyboard-windows-x64.zip RuKeyboard.exe RuKeyboard.dict OFL.txt Guide.txt)
+          cp docs/releases/v1.6.0.md notes.md
+          printf '\n### SHA-256\n\n```\n' >> notes.md
+          sha256sum portable/RuKeyboard.exe RuKeyboard-*.zip | sed 's|portable/||' | tee -a notes.md
+          printf '```\n' >> notes.md
+          gh release create v1.6.0 --target "$GITHUB_SHA" --title "RuKeyboard 1.6.0 — Russian transcription and smoother dragging" --notes-file notes.md RuKeyboard-windows-x64.zip RuKeyboard-dictionary.zip
+          gh release view v1.6.0 --json url,assets,tagName
