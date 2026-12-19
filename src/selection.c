@@ -282,3 +282,7 @@ LPCWSTR selection_read(Selection *s, int limit) {
     IUIAutomation_Release(a);
     return error;
 }
+
+BOOL selection_needs_paste(LPCWSTR error) {
+    return error == no_provider || error == no_range;
+}

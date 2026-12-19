@@ -211,6 +211,8 @@ static void update_player(Job *j) {
                         : pass     ? PLAYER_SPEAKING
                                    : PLAYER_STARTING;
     popup_player(NULL, state, abs(pass), j->prefs.speech.repeats);
+    DWORD range = InterlockedCompareExchange(&j->progress.word, 0, 0);
+    popup_word(j->selection.text, LOWORD(range), HIWORD(range));
 }
 void playback_pause(void) {
     if (speaker && speaker->task == PLAY && !speaker->discarded) {
@@ -280,6 +282,7 @@ static void read_aloud(LPCWSTR text) {
     controller = active.controller;
     pronounce(text);
 }
+static void enter_text(enum Task requested);
 static void complete(Job **slot, HWND dialog) {
     Job *j = *slot;
     if (!j)
@@ -299,7 +302,10 @@ static void complete(Job **slot, HWND dialog) {
     if (!j->discarded &&
         (slot != &reader || j->task == MANUAL || !s->focus || selection_current(s))) {
         if (j->error) {
-            popup_message(j->error);
+            if (slot == &reader && selection_needs_paste(j->error) && selection_current(s))
+                enter_text(j->task);
+            else
+                popup_message(j->error);
         } else if (j->task == LIST) {
             if (dialog)
                 voices(dialog, &j->voices);
@@ -596,6 +602,7 @@ void features_menu(HMENU menu) {
     if (speaker && speaker->task != LIST)
         AppendMenuW(menu, MF_STRING, 10, L"Stop speech");
 }
+static enum Task paste_request;
 static INT_PTR CALLBACK manual(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_INITDIALOG) {
         SetWindowLongPtrW(h, DWLP_USER, lp);
@@ -612,7 +619,11 @@ static INT_PTR CALLBACK manual(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         SetWindowPos(h, NULL, (m.rcWork.left + m.rcWork.right - width) / 2,
                      (m.rcWork.top + m.rcWork.bottom - height) / 2, 0, 0,
                      SWP_NOZORDER | SWP_NOSIZE);
-        if (!active.enabled[0])
+        if (paste_request != MANUAL) {
+            SetWindowTextW(h, paste_request == READ ? L"RuSpeak — Paste selection" : L"RuHover — Paste selection");
+            SetDlgItemTextW(h, 400, L"Selection unavailable. Paste with Ctrl+V or type.");
+        }
+        if (!active.enabled[0] || paste_request == READ)
             SendMessageW(h, DM_SETDEFID, 402, 0);
         return TRUE;
     }
@@ -621,6 +632,11 @@ static INT_PTR CALLBACK manual(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     WORD id = LOWORD(wp);
     if (id == IDCANCEL) {
         EndDialog(h, 0);
+        return TRUE;
+    }
+    if (id == 403) {
+        SendDlgItemMessageW(h, 401, WM_PASTE, 0, 0);
+        SetFocus(GetDlgItem(h, 401));
         return TRUE;
     }
     if ((id == IDOK && active.enabled[0]) || (id == 402 && active.enabled[1])) {
@@ -637,10 +653,11 @@ static INT_PTR CALLBACK manual(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     return FALSE;
 }
 static BOOL entering;
-void features_manual(void) {
+static void enter_text(enum Task requested) {
     if (entering)
         return;
     entering = TRUE;
+    paste_request = requested;
     WCHAR text[TEXT_LIMIT + 1] = {0};
     INT_PTR id =
         DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(105), NULL, manual, (LPARAM)text);
@@ -650,4 +667,8 @@ void features_manual(void) {
     if (id == 402 && active.enabled[1])
         read_aloud(text);
     SecureZeroMemory(text, sizeof(text));
+}
+
+void features_manual(void) {
+    enter_text(MANUAL);
 }

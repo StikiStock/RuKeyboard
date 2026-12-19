@@ -1,5 +1,8 @@
 name: Windows build and transcription tests
 on:
+  push:
+    branches: [main]
+    paths: ['docs/releases/v1.7.0.md']
   pull_request:
     paths:
       - 'src/**'
@@ -52,26 +55,87 @@ jobs:
           call build.cmd test || exit /b 1
           if not exist RuKeyboard.exe exit /b 1
           if not exist RuKeyboardTest.exe exit /b 1
-          copy /y ..\data\RuKeyboard.dict . || exit /b 1
+      - name: Check SAPI word events
+        shell: cmd
+        run: |
+          zig cc tests/word-events.c -lole32 -o word-events.exe || exit /b 1
+          word-events.exe || exit /b 1
       - name: Launch and close test keyboard
         shell: pwsh
         run: ./tests/windows-smoke.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: RuKeyboardTest-windows-x64
-          path: |
-            src/RuKeyboardTest.exe
-            src/RuKeyboard.dict
+          path: src/RuKeyboardTest.exe
           if-no-files-found: error
           retention-days: 7
       - name: Stage portable package
         shell: pwsh
         run: |
           mkdir portable
-          Copy-Item src/RuKeyboard.exe,src/RuKeyboard.dict,src/OFL.txt,docs/Guide.txt portable
+          Copy-Item src/RuKeyboard.exe,src/OFL.txt,docs/Guide.txt portable
+          if (Test-Path portable/*.dict) { throw 'Unexpected bundled dictionary' }
       - uses: actions/upload-artifact@v4
         with:
           name: RuKeyboard-windows-x64
           path: portable/
           if-no-files-found: error
           retention-days: 7
+
+  package:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RuKeyboard-windows-x64
+          path: portable
+      - name: Verify that both archives install side by side
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v1.6.0 -R "$GITHUB_REPOSITORY" -p RuKeyboard-dictionary.zip
+          echo 'e119ff55358a4aa0464e453963132ed801c72912f70651d20a2318bb4ef2cc53  RuKeyboard-dictionary.zip' | sha256sum -c
+          (cd portable && zip -q ../RuKeyboard-windows-x64.zip RuKeyboard.exe OFL.txt Guide.txt)
+          unzip -q RuKeyboard-windows-x64.zip -d check
+          test ! -e check/RuKeyboard.dict
+          unzip -q -n RuKeyboard-dictionary.zip -d check
+          test -s check/RuKeyboard.exe
+          test -s check/RuKeyboard.dict
+          test "$(find check -iname '*.dict' | wc -l)" = 1
+          test "$(head -c8 check/RuKeyboard.dict)" = RUKDICT1
+          sha256sum check/RuKeyboard.exe RuKeyboard-*.zip | sed 's|check/||' > checksums.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-packages
+          path: |
+            RuKeyboard-*.zip
+            checksums.txt
+          retention-days: 7
+
+  publish:
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-packages
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v1.7.0 >/dev/null 2>&1; then exit 0; fi
+          cp docs/releases/v1.7.0.md notes.md
+          printf '\n### SHA-256\n\n```\n' >> notes.md
+          cat checksums.txt >> notes.md
+          printf '```\n' >> notes.md
+          gh release create v1.7.0 --target "$GITHUB_SHA" --title "RuKeyboard 1.7.0 — Follow spoken words" --notes-file notes.md RuKeyboard-windows-x64.zip RuKeyboard-dictionary.zip
+          gh release view v1.7.0 --json url,assets,tagName

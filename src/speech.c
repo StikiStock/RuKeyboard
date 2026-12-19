@@ -26,12 +26,29 @@ BOOL speech_wait(const Speech *config, HANDLE cancel, SpeechProgress *progress, 
     return WaitForSingleObject(cancel, 0) == WAIT_TIMEOUT;
 }
 
+// Word events carry offsets into the exact (unstressed) buffer sent to SAPI.
+static void poll_words(ISpVoice *voice, ULONG stream, size_t length, SpeechProgress *progress) {
+    SPEVENT event;
+    ULONG got;
+    while (ISpVoice_GetEvents(voice, 1, &event, &got) == S_OK && got == 1) {
+        if (event.eEventId == SPEI_WORD_BOUNDARY && event.ulStreamNum == stream &&
+            event.lParam >= 0 && (size_t)event.lParam < length &&
+            event.wParam && event.wParam <= length - (size_t)event.lParam)
+            InterlockedExchange(&progress->word, MAKELONG(event.lParam, event.wParam));
+    }
+}
+
 static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE cancel,
                  SpeechProgress *progress) {
+    const ULONGLONG words = SPFEI(SPEI_WORD_BOUNDARY);
+    BOOL tracked = SUCCEEDED(ISpVoice_SetInterest(voice, words, words));
+    size_t length = wcslen(text);
     for (int n = 1; n <= config->repeats; n++) {
+        ULONG stream = 0;
+        InterlockedExchange(&progress->word, 0);
         if (!speech_wait(config, cancel, progress, n))
             break;
-        if (FAILED(ISpVoice_Speak(voice, text, SPF_ASYNC | SPF_IS_NOT_XML, NULL)))
+        if (FAILED(ISpVoice_Speak(voice, text, SPF_ASYNC | SPF_IS_NOT_XML, &stream)))
             return FALSE;
         InterlockedExchange(&progress->pass, n);
         BOOL paused = FALSE;
@@ -40,6 +57,8 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
                 ISpVoice_Speak(voice, NULL, SPF_PURGEBEFORESPEAK | SPF_ASYNC, NULL);
                 return FALSE;
             }
+            if (tracked)
+                poll_words(voice, stream, length, progress);
             BOOL requested = InterlockedCompareExchange(&progress->paused, 0, 0);
             if (requested != paused) {
                 HRESULT hr = requested ? ISpVoice_Pause(voice) : ISpVoice_Resume(voice);

@@ -10,3 +10,5 @@ typedef struct {
 void selection_snapshot(Selection *s);
 BOOL selection_current(const Selection *s);
 LPCWSTR selection_read(Selection *s, int limit);
+
+BOOL selection_needs_paste(LPCWSTR error);
