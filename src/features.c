@@ -1,5 +1,6 @@
 #include "features.h"
 #include "speech.h"
+#include "speech_text.h"
 #include "selection.h"
 #include "russian.h"
 #include <commctrl.h>
@@ -187,6 +188,8 @@ static void start(enum Task task, LPCWSTR text, Preferences prefs) {
         lstrcpynW(j->selection.text, text, TEXT_LIMIT + 1);
     else if (slot == &reader)
         selection_snapshot(&j->selection);
+    if (task == PLAY)
+        prepare_speech_text(j->selection.text);
     j->cancel = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (j->cancel)
         j->thread = CreateThread(NULL, 0, run, j, 0, NULL);

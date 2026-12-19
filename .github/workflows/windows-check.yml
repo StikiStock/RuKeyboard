@@ -40,6 +40,8 @@ jobs:
           fc /b data\RuKeyboard.dict check.dict || exit /b 1
           zig cc -std=c11 -Wall -Wextra -Werror src\phonetics.c tests\phonetics.c -o readings.exe || exit /b 1
           readings.exe || exit /b 1
+          zig cc -std=c11 -Wall -Wextra -Werror tests\speech_text.c -o speech-text.exe || exit /b 1
+          speech-text.exe || exit /b 1
       - name: Build both Windows variants
         working-directory: src
         shell: cmd
@@ -57,6 +59,14 @@ jobs:
           name: RuKeyboardTest-windows-x64
           path: |
             src/RuKeyboardTest.exe
+            src/RuKeyboard.dict
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuKeyboard-windows-x64
+          path: |
+            src/RuKeyboard.exe
             src/RuKeyboard.dict
           if-no-files-found: error
           retention-days: 7
