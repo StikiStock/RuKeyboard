@@ -1,0 +1,31 @@
+name: Review README layout
+on:
+  push:
+    branches: [docs/render-windows-previews]
+    paths: ['preview.html']
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eu
+          cp samples/*.png docs/images/
+          google-chrome --headless --disable-gpu --window-size=860,4900 --screenshot=desktop.png file://$PWD/preview.html
+          google-chrome --headless --disable-gpu --force-dark-mode --window-size=390,7500 --screenshot=mobile.png file://$PWD/preview.html
+          python -m pip install Pillow -q
+          python - <<'PY'
+          from PIL import Image,ImageChops
+          for name,width in [('mobile',390),('desktop',600)]:
+              im=Image.open(name+'.png').convert('RGB')
+              im=im.crop((0,0,im.width,min(im.height,ImageChops.difference(im,Image.new('RGB',im.size,im.getpixel((0,0)))).getbbox()[3]+30)))
+              im.thumbnail((width,14000))
+              im.save(name+'.jpg',quality=90)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add desktop.jpg mobile.jpg
+          git commit -m "Review light and dark README layouts"
+          git push origin HEAD:refs/heads/docs/render-windows-previews
