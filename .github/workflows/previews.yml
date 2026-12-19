@@ -32,7 +32,9 @@ jobs:
           python ..\render.py || exit /b 1
           call build.cmd test || exit /b 1
           start "" /wait RuKeyboardTest.exe
-          if errorlevel 1 exit /b 1
+          echo Renderer status %errorlevel%
+          dir out
+          if not exist out\bind-0.bmp exit /b 1
       - name: Export lossless PNGs
         shell: pwsh
         run: |

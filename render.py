@@ -83,7 +83,9 @@ void previews(int t) {
     const char *slug[]={"zamok","friends","language"};
     for (int i=0;i<3;i++) {
         ZeroMemory(&data,sizeof(data));
-        if(dictionary_lookup(L"..\\data\\RuKeyboard.dict",input[i],&data) || !data.count) ExitProcess(5);
+        WCHAR path[MAX_PATH];
+        GetFullPathNameW(L"..\\data\\RuKeyboard.dict",MAX_PATH,path,NULL);
+        if(dictionary_lookup(path,input[i],&data) || !data.count) ExitProcess(5);
         Card card={0};
         card.dpi=288; card.data=&data; card.expanded=card.pin=(i==1);
         card.options=(Display){TRUE,TRUE,TRUE,FALSE,FALSE,TRUE,TRUE};
