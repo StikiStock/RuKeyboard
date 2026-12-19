@@ -29,3 +29,5 @@ typedef enum {
 void playback_pause(void);
 void popup_settings(BOOL enabled, Display settings);
 void popup_player(LPCWSTR text, PlayerState state, int pass, int total);
+
+void popup_word(LPCWSTR text, UINT offset, UINT length);

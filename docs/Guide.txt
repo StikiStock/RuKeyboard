@@ -120,7 +120,10 @@ Windows UI Automation. If selection fails, use Enter Russian text from the
 tray menu after enabling a learning tool.
 
 - Settings > Dictionary > Enable RuHover. Save and press Ctrl+Alt+D to look
-  up a selection. The included RuKeyboard.dict is a starter with 17 analyses.
+  up a selection. Extract RuKeyboard.dict from the separate dictionary ZIP
+  beside RuKeyboard.exe. Choose Browse to select an existing dictionary.
+  In Telegram, copy first. If prompted, paste the text and choose Look up
+  or Speak. The speech bar follows words on supported SAPI voices.
   Show phonetic transcription adds an approximate reading below the word.
   Spoken text omits written stress marks. The voice chooses the stress.
   Try друзьями or замок. Pin cards to compare words.
@@ -139,7 +142,7 @@ the official GitHub release page in your default browser. Compare the
 versions there. RuKeyboard does not check automatically or download files.
 
 For RuKeyboard 1.4.0, exit from the tray and replace only RuKeyboard.exe.
-Keep RuKeyboard.ini. Copy the starter dictionary only if you need it.
+Keep RuKeyboard.ini. Keep your existing RuKeyboard.dict.
 
 For older RussianKeyboard installations, follow these steps.
 Choose Exit from the old tray icon. Extract RuKeyboard.exe into the same

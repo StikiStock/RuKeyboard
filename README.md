@@ -10,7 +10,7 @@
   <p>
     <strong><a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">Download for Windows (ZIP)</a></strong>
     &nbsp; · &nbsp;
-    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip">Optional full dictionary (ZIP)</a>
+    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip">RuHover dictionary (ZIP)</a>
   </p>
   <p>
     <a href="#ru-bind">RU Bind</a> &nbsp; · &nbsp;
@@ -21,7 +21,7 @@
   </p>
 </div>
 
-Extract `RuKeyboard-windows-x64.zip` and run **RuKeyboard.exe**. You can keep Windows set to English. The app includes a starter dictionary so you can try RuHover right away.
+Extract `RuKeyboard-windows-x64.zip` and run **RuKeyboard.exe**. You can keep Windows set to English. For RuHover, extract the separate dictionary ZIP into the same folder. The keyboard and RuSpeak work without it.
 
 ## RU Bind
 
@@ -61,19 +61,19 @@ Try **друзьями** next. RuHover shows the dictionary form **друг** (*
   <img src="docs/images/ruhover.png" width="356" alt="Pinned card for друзья́ми showing друг and the example Я гуля́ю с друзья́ми, meaning I’m walking with friends">
 </p>
 
-RuHover works even when the keyboard is hidden. If an app doesn’t share your selection, right-click the tray icon and choose **Enter Russian text…**.
+RuHover works even when the keyboard is hidden. For Telegram Desktop, select text and copy it with **Ctrl+C** before pressing your usual shortcut. If Windows cannot access the selection, click **Paste** in the dialog, check the text, then choose **Look up** or **Speak**. You can also use **Enter Russian text…** from the tray.
 
 ### Get the full dictionary
 
-The starter dictionary includes 17 readings across a handful of words. For everyday reading, [download the full offline dictionary](https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip).
+For RuHover, [download the full offline dictionary](https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip).
 
-- **New installation** — Exit RuKeyboard and extract `RuKeyboard.dict` beside `RuKeyboard.exe`, replacing the starter file. Reopen RuKeyboard.
+- **New installation** — Exit RuKeyboard and extract `RuKeyboard.dict` beside `RuKeyboard.exe`, replacing any old starter file. If you already have both files, select the larger dictionary in **Settings → Dictionary → Browse**. Reopen RuKeyboard.
 - **Keeping an existing dictionary** — Extract the new file to a different folder and select it in **Settings → Dictionary**.
 
 ## More ways to use RuKeyboard
 
 - **On-screen typing** — Click a text field, then click the Russian keys. The cursor stays in your app. Click **Ударение** after a vowel to add stress.
-- **RuSpeak** — In **Settings → Speech**, choose an installed Russian Windows SAPI voice, enable RuSpeak, and save. Select text and press **Ctrl+Alt+S** to listen. Press again to stop. [Speech setup and privacy](docs/Experimental.md)
+- **RuSpeak** — In **Settings → Speech**, choose an installed Russian Windows SAPI voice, enable RuSpeak, and save. Select text and press **Ctrl+Alt+S** to listen. Press again to stop. The controller displays the current word when your Windows voice reports word timing. [Speech setup and privacy](docs/Experimental.md)
 - **Appearance** — Choose from six themes or follow Windows. Handwritten labels change how the keys look. Your app controls the font of the text you type.
 
 <details>
@@ -99,7 +99,7 @@ The starter dictionary includes 17 readings across a handful of words. For every
 
 RuKeyboard works without a Russian language pack or separate runtime. RU Bind uses a Windows keyboard hook only while active and visible. It doesn’t log or transmit keystrokes. **Turn it off before entering passwords** because the highlighted keys are visible on screen.
 
-RuHover reads selected text on request through Windows UI Automation. Typing and lookups leave the clipboard alone unless you click **Copy** on a card. RuHover and RuSpeak are off by default. Optional external speech programs receive selected text and may send it online.
+RuHover reads selected text on request through Windows UI Automation. Typing and lookups leave the clipboard alone unless you explicitly paste text or click **Copy** on a card. RuHover and RuSpeak are off by default. Optional external speech programs receive selected text and may send it online.
 
 <details>
 <summary>Settings, upgrades, and Windows compatibility</summary>

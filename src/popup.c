@@ -82,7 +82,7 @@ static int toolbar(Card *c) {
 }
 static int card_height(Card *c, BOOL reserve) {
     if (c == &player)
-        return 62;
+        return 92;
     if (c == &notice)
         return 148;
     int extra =
@@ -271,6 +271,8 @@ void popup_player(LPCWSTR text, PlayerState state, int pass, int total) {
         return;
     if (!text && player.state == state && player.pass == pass && player.total == total)
         return;
+    if (text || state > PLAYER_PAUSED || state == PLAYER_WAITING)
+        SecureZeroMemory(player.text, sizeof(player.text));
     player.state = state;
     player.pass = pass;
     player.total = total;
@@ -281,6 +283,17 @@ void popup_player(LPCWSTR text, PlayerState state, int pass, int total) {
     } else
         InvalidateRect(player.h, NULL, FALSE);
 }
+void popup_word(LPCWSTR text, UINT offset, UINT length) {
+    if (!player.h || player.state > PLAYER_PAUSED || offset > TEXT_LIMIT || length > TEXT_LIMIT - offset)
+        return;
+    length = min(length, ARRAYSIZE(player.text) - 1);
+    if (wcslen(player.text) == length && !wcsncmp(player.text, text + offset, length))
+        return;
+    SecureZeroMemory(player.text, sizeof(player.text));
+    wmemcpy(player.text, text + offset, length);
+    InvalidateRect(player.h, NULL, FALSE);
+}
+
 typedef struct {
     Card *c;
     HDC dc;
@@ -334,6 +347,10 @@ static void paint_player(Paint *a) {
     if (active)
         line(a, 236, 13, 58, 36, 0, L"Stop", STOP);
     line(a, 296, 13, 32, 36, 2, L"×", CLOSE);
+    if (*c->text)
+        line(a, 14, 55, 306, 32, 1, c->text, 0);
+    else
+        line(a, 14, 55, 306, 32, 0, active ? replay : L"", 0);
 }
 static void paint(Card *c) {
     PAINTSTRUCT ps;
