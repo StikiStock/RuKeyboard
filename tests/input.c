@@ -16,7 +16,12 @@ static UINT inject(UINT count, INPUT *keys, int size) {
 #define GetForegroundWindow() ((HWND)1)
 #define GetAsyncKeyState(vk) ((vk) == modifierDown ? 0x8000 : 0)
 #define IsWindowVisible(h) TRUE
-#define PostMessageW(...) TRUE
+static int soundsSent;
+static BOOL posted(UINT msg, LPARAM sound) {
+    if (msg == WM_APP + 10 && sound == 1) ++soundsSent;
+    return TRUE;
+}
+#define PostMessageW(h,msg,key,value) posted(msg,value)
 #include "../src/keyboard.c"
 
 static int event(UINT flags) {
@@ -34,6 +39,31 @@ int main(void) {
         assert(keys[hit(close)].action == QUIT && keys[4].action == PHYSICAL);
     }
     physicalHook = (HHOOK)1;
+    layout(676, 240);
+    int hintsFound = 0;
+    for (int i = 0; i < count; ++i) {
+        if (keys[i].action != LETTER) continue;
+        if (!wcscmp(keys[i].text, L",")) {
+            assert(!wcscmp(keys[i].latin, L"S+/"));
+            ++hintsFound;
+        }
+        if (!wcscmp(keys[i].text, L".")) {
+            assert(!wcscmp(keys[i].latin, L"/"));
+            ++hintsFound;
+        }
+    }
+    assert(hintsFound == 2);
+    KBDLLHOOKSTRUCT left = {.vkCode = VK_LSHIFT, .scanCode = 0x2a};
+    KBDLLHOOKSTRUCT right = {.vkCode = VK_RSHIFT, .scanCode = 0x36};
+    for (int i = 0; i < 10; ++i)
+        translatePhysical(HC_ACTION, 0, (LPARAM)&left);
+    assert(hardwareShift && soundsSent == 1);
+    translatePhysical(HC_ACTION, 0, (LPARAM)&right);
+    left.flags = right.flags = LLKHF_UP;
+    translatePhysical(HC_ACTION, 0, (LPARAM)&left);
+    assert(hardwareShift && soundsSent == 2);
+    translatePhysical(HC_ACTION, 0, (LPARAM)&right);
+    assert(!hardwareShift && soundsSent == 2);
     inserted = 2;
     KBDLLHOOKSTRUCT punctuation = {.vkCode = VK_OEM_2, .scanCode = 0x35};
     for (int i = STANDARD; i <= CUSTOM; i++) {

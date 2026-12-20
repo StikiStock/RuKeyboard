@@ -24,7 +24,7 @@ enum { LETTER, CAPS, SHIFT, BACK, ENTER, SPACE, STRESS, THEME, SETTINGS, HIDE, Q
 typedef struct {
     RECT box;
     int action;
-    WCHAR text[16], latin[2];
+    WCHAR text[16], latin[4];
     UINT scan;
 } Key;
 static Key keys[64];
@@ -375,7 +375,7 @@ static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 238, 222, 223, 224, 233, 225, 234, 235, 239},
                                   {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237},
-                                  {300,301,302,303,304,305,306,307,308,309,310,311,312},
+                                  {300,301,302,303,304,305,306,308,309,310,311,312},
                                   {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
@@ -846,6 +846,7 @@ static void settings(void) {
     SetForegroundWindow(dialog);
 }
 static HHOOK physicalHook;
+static UINT shiftsHeld;
 static BOOL physicalWanted, hardwareShift, hardwareCaps, backHeld;
 static DWORD lastAccentTime;
 static HWND accentFocus;
@@ -875,7 +876,11 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
     BOOL skip = menuActive || recording || !fg || fg == mainWin || fg == dialog ||
                 !IsWindowVisible(mainWin) || (dialog && GetAncestor(fg, GA_ROOTOWNER) == mainWin);
     if (vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_SHIFT) {
-        hardwareShift = !up || isHeld(vk == VK_RSHIFT ? VK_LSHIFT : VK_RSHIFT);
+        UINT side = vk == VK_RSHIFT || (vk == VK_SHIFT && scan == 0x36) ? 2 : 1;
+        if (!up && (shiftsHeld & side))
+            return CallNextHookEx(NULL, code, event, data);
+        shiftsHeld = up ? shiftsHeld & ~side : shiftsHeld | side;
+        hardwareShift = shiftsHeld != 0;
         PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, !up && !skip && !bypassModifiers() ? 1 : 0);
         return CallNextHookEx(NULL, code, event, data);
     }
@@ -971,6 +976,7 @@ static void suspendPhysical(void) {
     if (physicalHook)
         UnhookWindowsHookEx(physicalHook);
     physicalHook = NULL;
+    shiftsHeld = 0;
     hardwareShift = hardwareCaps = backHeld = FALSE;
     ZeroMemory(routes, sizeof(routes));
     ZeroMemory(highlightUntil, sizeof(highlightUntil));
@@ -980,7 +986,8 @@ static void setPhysical(BOOL on) {
     suspendPhysical();
     physicalWanted = on;
     if (on) {
-        hardwareShift = isHeld(VK_SHIFT);
+        shiftsHeld = (isHeld(VK_LSHIFT) ? 1 : 0) | (isHeld(VK_RSHIFT) ? 2 : 0);
+        hardwareShift = shiftsHeld != 0;
         hardwareCaps = (GetKeyState(VK_CAPITAL) & 1) != 0;
         physicalHook = SetWindowsHookExW(WH_KEYBOARD_LL, translatePhysical, instance, 0);
         if (!physicalHook) {
@@ -1322,7 +1329,7 @@ static void add(int x, int y, int w, int h, int action, LPCWSTR s) {
     SetRect(&k->box, x, y, x + w, y + h);
     k->action = action;
     k->scan = action == BACK ? 14 : action == ENTER ? 28 : action == SPACE ? 57 : 0;
-    k->latin[0] = 0;
+    ZeroMemory(k->latin, sizeof(k->latin));
     lstrcpynW(k->text, s, 16);
 }
 static void layout(int w, int h) {
@@ -1343,6 +1350,7 @@ static void layout(int w, int h) {
     int modeWidth = limit(header * 17 / 10, 58, 86);
     add(modeLeft, 0, modeWidth, b, PHYSICAL, L"");
     LPCWSTR letters = activeLayout()->letters;
+    BOOL showHints = physicalHook || options.hints == 1 || (!options.hints && mapping.selected == PHONETIC);
     for (int i = 0; i < 3; i++, y += row) {
         x = pad;
         if (i) {
@@ -1356,14 +1364,18 @@ static void layout(int w, int h) {
                 CharUpperBuffW(s, 1);
             add(x, y, unit, row, LETTER, s);
             keys[count - 1].scan = scans[i][c];
-            if (physicalHook || options.hints == 1 || (!options.hints && mapping.selected == PHONETIC))
+            if (showHints)
                 keys[count - 1].latin[0] = hints[i][c];
             x += unit;
         }
         if (i == 2) {
             add(x, y, unit, row, LETTER, L",");
+            if (showHints)
+                lstrcpyW(keys[count - 1].latin, L"S+/");
             x += unit;
             add(x, y, unit, row, LETTER, L".");
+            if (showHints)
+                lstrcpyW(keys[count - 1].latin, L"/");
             x += unit;
         }
         add(x, y, end - x, row,
@@ -1800,6 +1812,8 @@ static void paint(HWND h) {
         if (k.latin[0]) {
             int a = limit(size / 5, 9, 14);
             RECT corner = {r.left + 1, r.top + 1, r.left + a + 5, r.top + a + 4};
+            if (k.latin[1])
+                corner.right = min(r.right, r.left + 2 * a + 6);
             label(dc, corner, hintFont, k.latin, p->ink);
             if (size < 38)
                 r.left += 6;
@@ -1970,7 +1984,7 @@ static void drag(HWND h, const POINT *buttonUp) {
         GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &m);
         RECT a = m.rcWork;
         if (options.snap) {
-            int snap = px(10);
+            int snap = px(SNAP_DISTANCE);
             if (abs(r.left - a.left) <= snap)
                 OffsetRect(&r, a.left - r.left, 0);
             else if (abs(r.right - a.right) <= snap)

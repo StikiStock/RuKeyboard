@@ -24,7 +24,7 @@ static LPCWSTR section[] = {L"Dictionary", L"Speech"};
 #define HOT(k) MAKEWORD(k, HOTKEYF_CONTROL | HOTKEYF_ALT)
 static Preferences defaults(void) {
     Preferences p = {.key = {HOT('D'), HOT('S')},
-                     .display = {TRUE, TRUE, TRUE, FALSE, FALSE, TRUE, TRUE},
+                     .display = {TRUE, TRUE, TRUE, FALSE, TRUE, TRUE},
                      .speech = {.engine = {.hz = 22050}, .volume = 80, .pause = 1500, .repeats = 1},
                      .controller = TRUE, .fullText = TRUE};
     wcscpy(p.file, defaultPath);
@@ -73,7 +73,6 @@ void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     d->transcription = read_value(0, L"ShowTranscription", 1, 0, 1);
     d->grammar = read_value(0, L"ShowGrammar", 1, 0, 1);
     d->examples = read_value(0, L"ShowExamples", 1, 0, 1);
-    d->cursor = read_value(0, L"Cursor", 0, 0, 1);
     d->pinned = read_value(0, L"Pinned", 0, 0, 1);
     d->pronounce = read_value(0, L"Pronounce", 1, 0, 1);
     GetPrivateProfileStringW(section[0], L"File", defaultPath, active.file, MAX_PATH, profile);
@@ -231,7 +230,9 @@ static void update_player(Job *j) {
     popup_player(NULL, state, abs(pass), j->prefs.speech.repeats);
     DWORD range = InterlockedCompareExchange(&j->progress.word, 0, 0);
     popup_deferred(InterlockedCompareExchange(&j->progress.deferred, 0, 0));
-    popup_word(j->selection.text, LOWORD(range), HIWORD(range));
+    // Freeze the last visible word immediately, even before SAPI acknowledges Pause.
+    if (!paused)
+        popup_word(j->selection.text, LOWORD(range), HIWORD(range));
 }
 static void play_pending(void) {
     if (speaker || !pendingSeek.text[0])
@@ -380,7 +381,7 @@ static void complete(Job **slot, HWND dialog) {
         } else if (j->task == READ) {
             read_aloud(s->text);
         } else if (j->task == LOOKUP || j->task == MANUAL) {
-            BOOL use = !active.display.cursor && !IsRectEmpty(&s->bounds);
+            BOOL use = !IsRectEmpty(&s->bounds);
             POINT p = use ? (POINT){s->bounds.left, s->bounds.bottom} : s->cursor;
             popup_result(j->data, s->text, p, use ? s->bounds.top : p.y, active.display);
             j->data = NULL;
@@ -434,7 +435,6 @@ void features_dialog(HWND h, BOOL reset) {
     CheckDlgButton(h, 312, p.display.transcription);
     CheckDlgButton(h, 305, p.display.grammar);
     CheckDlgButton(h, 306, p.display.examples);
-    CheckDlgButton(h, 307, p.display.cursor);
     CheckDlgButton(h, 308, p.display.pinned);
     CheckDlgButton(h, 309, p.display.pronounce);
     SendDlgItemMessageW(h, 322, CB_RESETCONTENT, 0, 0);
@@ -460,7 +460,7 @@ static BOOL read_dialog(HWND h) {
     if (!*draft.file)
         wcscpy(draft.file, defaultPath);
     draft.display = (Display){IsDlgButtonChecked(h, 304), IsDlgButtonChecked(h, 305),
-                              IsDlgButtonChecked(h, 306), IsDlgButtonChecked(h, 307),
+                              IsDlgButtonChecked(h, 306),
                               IsDlgButtonChecked(h, 308), IsDlgButtonChecked(h, 309),
                               IsDlgButtonChecked(h, 312)};
     Speech *s = &draft.speech;
@@ -643,7 +643,7 @@ BOOL features_stage(LPCWSTR path) {
                !lstrcmpiW(draft.file, defaultPath) ? L"RuKeyboard.dict" : draft.file, path) &&
            put(path, 0, L"ShowStress", d.stress) && put(path, 0, L"ShowGrammar", d.grammar) &&
            put(path, 0, L"ShowTranscription", d.transcription) &&
-           put(path, 0, L"ShowExamples", d.examples) && put(path, 0, L"Cursor", d.cursor) &&
+           put(path, 0, L"ShowExamples", d.examples) &&
            put(path, 0, L"Pinned", d.pinned) && put(path, 0, L"Pronounce", d.pronounce) &&
            WritePrivateProfileStringW(section[1], L"Voice", s.voice.name, path) &&
            put(path, 1, L"External", 0) &&

@@ -1,11 +1,13 @@
 #pragma once
 #include "dictionary.h"
+
+enum { SNAP_DISTANCE = 10 }; // Logical pixels at 96 DPI.
 typedef struct {
     LPCWSTR name;
     COLORREF base, ink, line, hover, selected, accent;
 } Palette;
 typedef struct {
-    BOOL stress, grammar, examples, cursor, pinned, pronounce, transcription;
+    BOOL stress, grammar, examples, pinned, pronounce, transcription;
 } Display;
 const Palette *palette(void);
 UINT window_dpi(HWND h);

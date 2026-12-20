@@ -70,7 +70,9 @@ Select **друзья́ми** in **Я гуля́ю с друзья́ми** (*I�
   <img src="docs/images/friends-mist.png" width="356" alt="Pinned card showing друзья́ми, the dictionary form друг, and the example Я гуля́ю с друзья́ми.">
 </p>
 
-Use **Pin** to keep a card beside the next lookup. Choose **Example** when available, or **Play** beside the word, dictionary form or sentence to hear it.
+Shortcut lookups appear by the selected word, falling back to the cursor if the app cannot report its position. Hovering in RuSpeak opens the definition beside the pointer, even over pinned windows.
+
+Use **Pin** to keep a card beside the next lookup. Drag pinned cards by their title bars to snap them together or to a pinned RuSpeak panel. Choose **Example** when available, or **Play** beside the word, dictionary form or sentence to hear it.
 
 </details>
 
@@ -129,7 +131,7 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 <details>
 <summary><strong>Typing, moving the keyboard and changing shortcuts</strong></summary>
 
-- In RU Bind, <kbd>/</kbd> types a period and <kbd>Shift</kbd> + <kbd>/</kbd> types a comma. Press <kbd>Shift</kbd> + <kbd>6</kbd> for **?**. Bindings use US key positions. Enable **RU Bind punctuation** in **Settings → Keyboard** to add **Shift+1** for `!`, **Shift+4** for `;` and **Shift+7** for `:`.
+- In RU Bind, <kbd>/</kbd> types a period and <kbd>Shift</kbd> + <kbd>/</kbd> types a comma. The key hints show `/` for period and `S+/` for comma. Press <kbd>Shift</kbd> + <kbd>6</kbd> for **?**. Bindings use US key positions. Enable **RU Bind punctuation** in **Settings → Keyboard** to add **Shift+1** for `!`, **Shift+4** for `;` and **Shift+7** for `:`.
 - On screen, click **Shift** for one capital or **Caps** for several. Hold **Backspace** to repeat. Move off the key to stop.
 - Drag the header to move the keyboard, or an edge to resize it. Right-click the header to lock its position or size.
 - Change the RU Bind shortcut in **Settings → Keyboard** and the show/hide shortcut in **Settings → General**. RuHover and RuSpeak have their own shortcuts under **Dictionary** and **Speech**.

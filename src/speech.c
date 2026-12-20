@@ -64,8 +64,6 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
                 InterlockedExchange(&progress->deferred, FAILED(changed));
                 rate = target;
             }
-            if (tracked)
-                poll_words(voice, stream, length, progress);
             BOOL requested = InterlockedCompareExchange(&progress->paused, 0, 0);
             if (requested != paused) {
                 HRESULT hr = requested ? ISpVoice_Pause(voice) : ISpVoice_Resume(voice);
@@ -77,6 +75,10 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
                 WaitForSingleObject(cancel, 35);
                 continue;
             }
+            // SAPI can queue the next boundary while completing a pause.
+            // Leave it queued until the voice is running again.
+            if (tracked)
+                poll_words(voice, stream, length, progress);
             HRESULT hr = ISpVoice_WaitUntilDone(voice, 15);
             if (FAILED(hr))
                 return FALSE;

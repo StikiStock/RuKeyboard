@@ -66,9 +66,8 @@ BEGIN
  AUTOCHECKBOX "Show stress marks",304,14,89,125,13
  AUTOCHECKBOX "Show grammar",305,145,89,130,13
  AUTOCHECKBOX "Show example sentences",306,14,111,131,13
- AUTOCHECKBOX "Place near cursor",307,145,111,130,13
- AUTOCHECKBOX "Pin new lookups",308,14,133,130,13
- AUTOCHECKBOX "Allow pronunciation",309,145,133,130,13
+ AUTOCHECKBOX "Pin new lookups",308,145,111,130,13
+ AUTOCHECKBOX "Allow pronunciation",309,14,133,130,13
  AUTOCHECKBOX "Show phonetic transcription",312,14,153,190,13
  AUTOCHECKBOX "Enable RuSpeak",320,14,32,115,13
  LTEXT "Shortcut",330,138,33,42,11

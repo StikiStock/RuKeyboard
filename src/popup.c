@@ -14,7 +14,7 @@ typedef struct Card {
     UINT dpi;
     RECT button[STOP + 1];
     int hover, down, page;
-    BOOL expanded, pin, positioning, placed, dragging;
+    BOOL expanded, pin, positioning, placed, dragging, dragPending;
     PlayerState state;
     int pass, total;
     POINT grab;
@@ -46,8 +46,7 @@ static int measure(Card *c, HDC dc, LPCWSTR text, int width, int cap) {
     DrawTextW(dc, text, -1, &box, DT_CALCRECT | DT_NOPREFIX | DT_WORDBREAK);
     return min(cap, MulDiv(box.bottom, 96, c->dpi) + 4);
 }
-// Keep the action row fixed when revealing an example. Reserve its space
-// for initial placement and dragging, without padding the collapsed window.
+// Keep the action row fixed when revealing an example.
 static void measure_entry(Card *c) {
     if (!c->data)
         return;
@@ -81,13 +80,13 @@ static int gloss_y(Card *c) {
 static int toolbar(Card *c) {
     return gloss_y(c) + 11 + c->gloss + (c->grammar ? c->grammar + 8 : 0);
 }
-static int card_height(Card *c, BOOL reserve) {
+static int card_height(Card *c) {
     if (c == &player)
         return reading.height;
     if (c == &notice)
         return 148;
     int extra =
-        c->example && (reserve || c->expanded) ? 24 + max(28, c->example) + c->translation : 0;
+        c->example && c->expanded ? 24 + max(28, c->example) + c->translation : 0;
     return toolbar(c) + 40 + extra;
 }
 static BOOL overlaps(Card *c, RECT box) {
@@ -114,25 +113,25 @@ static void position(Card *c) {
     int width = min(scale(c, c == &player ? reading.width : 356), r.right - r.left);
     if (c == &player)
         wrap_passage(width, MulDiv(r.bottom - r.top, 96, c->dpi));
-    int height = min(scale(c, card_height(c, FALSE)), r.bottom - r.top);
-    int reserve = min(scale(c, card_height(c, TRUE)), r.bottom - r.top);
+    int height = min(scale(c, card_height(c)), r.bottom - r.top);
     int x = c->anchor.x, y = c->anchor.y;
     if (!c->placed) {
         x += scale(c, 8);
         y += scale(c, 12);
-        if (y + reserve > r.bottom)
-            y = c->above - reserve - scale(c, 8);
+        if (y + height > r.bottom)
+            y = c->above - height - scale(c, 8);
     }
     x = max(r.left, min(x, r.right - width));
-    y = max(r.top, min(y, r.bottom - reserve));
-    if (!c->placed && overlaps(c, (RECT){x, y, x + width, y + reserve})) {
+    y = max(r.top, min(y, r.bottom - height));
+    // Dictionary cards stay at the word or hover point, even over pinned cards.
+    if (!c->data && !c->placed && overlaps(c, (RECT){x, y, x + width, y + height})) {
         // Search nearby positions first. Keep a header visible even when crowded.
         int gap = scale(c, 10), best = INT_MAX, bx = x, by = y;
         for (int i = 0; i < 9; i++) {
             int tx = max(r.left, min(x + (i % 3 - 1) * (width + gap), r.right - width));
-            int ty = max(r.top, min(y + (i / 3 - 1) * (reserve + gap), r.bottom - reserve));
+            int ty = max(r.top, min(y + (i / 3 - 1) * (height + gap), r.bottom - height));
             int distance = abs(tx - x) + abs(ty - y);
-            if (distance < best && !overlaps(c, (RECT){tx, ty, tx + width, ty + reserve})) {
+            if (distance < best && !overlaps(c, (RECT){tx, ty, tx + width, ty + height})) {
                 best = distance;
                 bx = tx;
                 by = ty;
@@ -141,7 +140,7 @@ static void position(Card *c) {
         if (best == INT_MAX) {
             int d = scale(c, 36);
             bx = x + d + width <= r.right ? x + d : max(r.left, x - d);
-            by = y + d + reserve <= r.bottom ? y + d : max(r.top, y - d);
+            by = y + d + height <= r.bottom ? y + d : max(r.top, y - d);
         }
         x = bx;
         y = by;
@@ -672,8 +671,52 @@ static void action(Card *c, int id) {
     InvalidateRect(c->h, NULL, FALSE);
 }
 static BOOL grip(Card *c, POINT p) {
-    return (c->pin || c == &player) && p.y >= 0 && p.x >= 0 &&
-           p.y < scale(c, c == &player ? 54 : 34) && p.x < scale(c, c == &player ? 128 : 260);
+    return (c->pin || c == &player) && p.x >= 0 && p.y >= 0 &&
+           p.y < scale(c, c == &player ? 54 : 34) &&
+           p.x < scale(c, c == &player ? reading.width : 356);
+}
+static int button_at(Card *c, POINT p) {
+    for (int i = 1; i <= STOP; i++)
+        if (PtInRect(&c->button[i], p))
+            return i;
+    return 0;
+}
+// Attract facing edges only. Align the ends of the same pair when close,
+// so a distant card or an overlapping stack cannot pull the window sideways.
+static int nearer(int a, int b) {
+    return abs(a) <= abs(b) ? a : b;
+}
+static void snap_pair(RECT moving, RECT target, int threshold, int *best, POINT *offset) {
+    int dx = nearer(target.left - moving.right, target.right - moving.left);
+    int dy = nearer(target.top - moving.bottom, target.bottom - moving.top);
+    BOOL side = abs(dx) <= threshold && moving.top < target.bottom && moving.bottom > target.top;
+    BOOL stack = abs(dy) <= threshold && moving.left < target.right && moving.right > target.left;
+    if (!side && !stack)
+        return;
+    if (side && (!stack || abs(dx) <= abs(dy))) {
+        dy = nearer(target.top - moving.top, target.bottom - moving.bottom);
+        if (abs(dy) > threshold) dy = 0;
+    } else {
+        dx = nearer(target.left - moving.left, target.right - moving.right);
+        if (abs(dx) > threshold) dx = 0;
+    }
+    int distance = dx * dx + dy * dy;
+    if (distance < *best) {
+        *best = distance;
+        *offset = (POINT){dx, dy};
+    }
+}
+static POINT snap_cards(Card *c, POINT next, int width, int height) {
+    if (!c->pin) return next;
+    RECT moving = {next.x, next.y, next.x + width, next.y + height};
+    POINT offset = {0};
+    int best = INT_MAX;
+    for (Card *other = &player; other; other = other == &player ? lookups : other->next) {
+        RECT target;
+        if (other != c && other->pin && other->h && GetWindowRect(other->h, &target))
+            snap_pair(moving, target, scale(c, SNAP_DISTANCE), &best, &offset);
+    }
+    return (POINT){next.x + offset.x, next.y + offset.y};
 }
 static void move_card(Card *c) {
     POINT p;
@@ -682,13 +725,17 @@ static void move_card(Card *c) {
     POINT next = {p.x - c->grab.x, p.y - c->grab.y};
     if (next.x == c->anchor.x && next.y == c->anchor.y)
         return;
-    // Keep room for the expanded card without redrawing or changing Z order.
+    // Snap against visible edges, including when a dictionary example is collapsed.
+    RECT actual;
+    if (!GetWindowRect(c->h, &actual)) return;
+    int width = actual.right - actual.left, height = actual.bottom - actual.top;
+    next = snap_cards(c, next, width, height);
     MONITORINFO m = {sizeof(m)};
     if (!GetMonitorInfoW(MonitorFromPoint(next, MONITOR_DEFAULTTONEAREST), &m))
         return;
     RECT r = m.rcWork;
-    next.x = max(r.left, min(next.x, r.right - scale(c, c == &player ? reading.width : 356)));
-    next.y = max(r.top, min(next.y, r.bottom - scale(c, card_height(c, TRUE))));
+    next.x = max(r.left, min(next.x, r.right - width));
+    next.y = max(r.top, min(next.y, r.bottom - height));
     if (next.x == c->anchor.x && next.y == c->anchor.y)
         return;
     c->anchor = next;
@@ -772,15 +819,14 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             SetCursor(LoadCursorW(NULL, IDC_HAND));
             return TRUE;
         }
-        if (grip(c, p)) {
+        if (grip(c, p) && !button_at(c, p)) {
             SetCursor(LoadCursorW(NULL, IDC_SIZEALL));
             return TRUE;
         }
-        for (int i = 1; i <= STOP; i++)
-            if (PtInRect(&c->button[i], p)) {
-                SetCursor(LoadCursorW(NULL, IDC_HAND));
-                return TRUE;
-            }
+        if (button_at(c, p)) {
+            SetCursor(LoadCursorW(NULL, IDC_HAND));
+            return TRUE;
+        }
         break;
     }
     case WM_MOUSEWHEEL:
@@ -804,7 +850,7 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             reading.pressedWord = -1;
         }
         KillTimer(h, 3);
-        c->dragging = FALSE;
+        c->dragging = c->dragPending = FALSE;
         c->down = 0;
         return 0;
     case WM_MOUSELEAVE:
@@ -816,7 +862,17 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDOWN:
     case WM_LBUTTONUP: {
         POINT p = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
-        if (c == &player && !c->dragging) {
+        // A title button remains clickable until the pointer crosses the drag threshold.
+        if (c->dragPending && msg == WM_MOUSEMOVE &&
+            (abs(p.x - c->grab.x) >= GetSystemMetrics(SM_CXDRAG) ||
+             abs(p.y - c->grab.y) >= GetSystemMetrics(SM_CYDRAG))) {
+            c->dragPending = FALSE;
+            c->dragging = TRUE;
+            c->down = c->hover = 0;
+            SetTimer(h, 3, 16, NULL);
+            InvalidateRect(h, NULL, FALSE);
+        }
+        if (c == &player && !c->dragging && !c->dragPending) {
             if (msg == WM_LBUTTONDOWN && on_scrollbar(p)) {
                 reading.scrolling = TRUE;
                 SetCapture(h);
@@ -865,11 +921,14 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (msg == WM_LBUTTONDOWN && grip(c, p)) {
             c->grab = p;
-            c->dragging = TRUE;
-            c->down = 0;
-            SetCapture(h);
-            SetTimer(h, 3, 16, NULL);
-            return 0;
+            c->dragPending = button_at(c, p) != 0;
+            if (!c->dragPending) {
+                c->dragging = TRUE;
+                c->down = 0;
+                SetCapture(h);
+                SetTimer(h, 3, 16, NULL);
+                return 0;
+            }
         }
         if (c->dragging) {
             if (msg == WM_MOUSEMOVE || msg == WM_LBUTTONUP)
@@ -881,10 +940,7 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         }
-        int id = 0;
-        for (int i = 1; i <= STOP; i++)
-            if (PtInRect(&c->button[i], p))
-                id = i;
+        int id = button_at(c, p);
         if (msg == WM_MOUSEMOVE) {
             TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, h, 0};
             TrackMouseEvent(&track);
@@ -896,6 +952,7 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             SetCapture(h);
         } else {
             int was = c->down;
+            c->dragPending = FALSE;
             c->down = 0;
             ReleaseCapture();
             if (id && id == was) {

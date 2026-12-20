@@ -55,7 +55,7 @@ static void word(BOOL example) {
     if (example)
         wcscpy(r->entries[0].field[EXAMPLE], L"Я гуля́ю с друзья́ми.");
     popup_result(r, L"друзьями", (POINT){50, GetSystemMetrics(SM_CYSCREEN) - 40}, 100,
-                 (Display){TRUE, TRUE, TRUE, FALSE, FALSE, TRUE});
+                 (Display){TRUE, TRUE, TRUE, FALSE, TRUE});
     assert(lookups && lookups->h);
     UpdateWindow(lookups->h);
 }
@@ -67,7 +67,23 @@ static void press_button(Card *c, int id) {
     SendMessageW(c->h, WM_LBUTTONDOWN, MK_LBUTTON, p);
     SendMessageW(c->h, WM_LBUTTONUP, 0, p);
 }
+static void check_snap(void) {
+    RECT target = {100, 100, 320, 300};
+    const struct { RECT moving; int threshold, x, y; } cases[] = {
+        {{330,105,500,280},10,-10,-5}, {{331,105,500,280},10,0,0},
+        {{331,105,500,280},15,-11,-5}, {{0,121,96,260},10,4,0},
+        {{110,293,360,450},10,-10,7}, {{80,2,311,92},10,9,8},
+        {{325,400,480,510},10,0,0}, {{100,100,320,300},10,0,0}
+    };
+    for (size_t i = 0; i < ARRAYSIZE(cases); ++i) {
+        POINT delta = {0};
+        int best = INT_MAX;
+        snap_pair(cases[i].moving, target, cases[i].threshold, &best, &delta);
+        assert(delta.x == cases[i].x && delta.y == cases[i].y);
+    }
+}
 int main(void) {
+    check_snap();
     word(TRUE);
     Card *first = lookups;
     RECT before, after;
@@ -81,6 +97,8 @@ int main(void) {
     press_button(first, PIN);
     word(FALSE);
     Card *second = lookups;
+    // A pinned card at the same anchor must not displace a new lookup.
+    assert(second->anchor.x == first->anchor.x && second->anchor.y == first->anchor.y);
     assert(IsRectEmpty(&second->button[DETAILS]) && second->next == first && first->expanded);
     press_button(second, PIN);
     word(FALSE);
@@ -91,6 +109,17 @@ int main(void) {
     press_button(second, CLOSE);
     assert(lookups == first);
     popup_player(L"Привет", PLAYER_SPEAKING, 1, 3);
+    UpdateWindow(player.h);
+    assert(grip(&player, (POINT){reading.width-3, 5}));
+    assert(!grip(&player, (POINT){150, 65}));
+    RECT pause = player.button[REPLAY];
+    LPARAM press = MAKELPARAM(pause.left+10, pause.top+10);
+    SendMessageW(player.h, WM_LBUTTONDOWN, MK_LBUTTON, press);
+    assert(player.dragPending && !player.dragging);
+    SendMessageW(player.h, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(pause.left+40, pause.top+10));
+    assert(player.dragging && !player.down);
+    SendMessageW(player.h, WM_LBUTTONUP, 0, press);
+    assert(!pauses && !player.dragging);
     press_button(&player, REPLAY);
     popup_player(NULL, PLAYER_PAUSED, 1, 3);
     press_button(&player, REPLAY);
