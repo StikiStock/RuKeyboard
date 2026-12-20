@@ -58,6 +58,21 @@ int main(void) {
     assert(!translatePhysical(0, 0, (LPARAM)&six));
     six.flags = LLKHF_UP;
     assert(!translatePhysical(0, 0, (LPARAM)&six));
+    BYTE numbers[] = {2, 5, 8};
+    for (int i = 0; i < 3; ++i) {
+        KBDLLHOOKSTRUCT key = {.vkCode = '0'+numbers[i]-1, .scanCode = numbers[i]};
+        hardwareShift = TRUE;
+        options.punctuation = FALSE;
+        assert(!translatePhysical(0, 0, (LPARAM)&key));
+        key.flags = LLKHF_UP;
+        assert(!translatePhysical(0, 0, (LPARAM)&key));
+        options.punctuation = TRUE;
+        key.flags = 0;
+        assert(translatePhysical(0, 0, (LPARAM)&key) && emitted == L"!;:"[i]);
+        key.flags = LLKHF_UP;
+        assert(translatePhysical(0, 0, (LPARAM)&key));
+    }
+    hardwareShift = options.punctuation = FALSE;
     mapping.selected = STANDARD;
     punctuation = (KBDLLHOOKSTRUCT){.vkCode = VK_OEM_5, .scanCode = 0x2b};
     calls = 0;

@@ -28,6 +28,11 @@ typedef enum {
 } PlayerState;
 void playback_pause(void);
 void playback_speed(int rate);
+void playback_seek(LPCWSTR text, UINT begin, UINT end);
+BOOL playback_lookup(LPCWSTR word);
+void playback_leave(void);
+void popup_deferred(BOOL deferred);
+void popup_inline(Results *data, LPCWSTR word, POINT cursor, Display settings);
 void popup_options(BOOL fullText, int rate);
 void popup_settings(BOOL enabled, Display settings);
 void popup_player(LPCWSTR text, PlayerState state, int pass, int total);

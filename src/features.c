@@ -111,19 +111,30 @@ typedef struct {
     VoiceList voices;
     SpeechProgress progress;
     LPCWSTR error;
-    BOOL discarded;
+    BOOL discarded, inlineLookup;
 } Job;
 // One selection provider and one synthesizer at most. A hung provider cannot
 // block Stop, keyboard input, or cause a new worker on every key press.
 static Job *reader, *speaker;
 static BOOL controller;
-static int playbackRate;
+// Keep only the most recent seek while the old worker drains.
+static struct {
+    WCHAR text[TEXT_LIMIT + 1];
+} pendingSeek;
+static BOOL pausedForLookup;
+static void cancel_seek(void) {
+    SecureZeroMemory(&pendingSeek, sizeof(pendingSeek));
+}
 void playback_speed(int rate) {
-    playbackRate = rate;
+    active.speech.rate = rate;
+    if (!put(profile, 1, L"Rate", rate))
+        popup_message(L"Speed changed for this session only. Could not save settings.");
     if (speaker && speaker->task == PLAY && !speaker->discarded)
         InterlockedExchange(&speaker->progress.rateDelta, rate - speaker->prefs.speech.rate);
 }
 void playback_closed(void) {
+    cancel_seek();
+    playback_leave();
     controller = FALSE;
 }
 static DWORD WINAPI run(void *param) {
@@ -219,15 +230,56 @@ static void update_player(Job *j) {
                                    : PLAYER_STARTING;
     popup_player(NULL, state, abs(pass), j->prefs.speech.repeats);
     DWORD range = InterlockedCompareExchange(&j->progress.word, 0, 0);
+    popup_deferred(InterlockedCompareExchange(&j->progress.deferred, 0, 0));
     popup_word(j->selection.text, LOWORD(range), HIWORD(range));
 }
+static void play_pending(void) {
+    if (speaker || !pendingSeek.text[0])
+        return;
+    Preferences prefs = active;
+    prefs.speech.repeats = 1;
+    start(PLAY, pendingSeek.text, prefs);
+    if (!speaker)
+        popup_player(NULL, PLAYER_FAILED, 0, 1);
+    cancel_seek();
+}
+void playback_seek(LPCWSTR text, UINT begin, UINT end) {
+    if (!controller || begin >= end || end > wcslen(text) || (speaker && speaker->task != PLAY))
+        return;
+    playback_leave();
+    if (speaker)
+        cancel(speaker);
+    cancel_seek();
+    wmemcpy(pendingSeek.text, text + begin, end - begin);
+    popup_player(NULL, PLAYER_STARTING, 0, 1);
+    play_pending();
+}
+BOOL playback_lookup(LPCWSTR word) {
+    if (!active.enabled[0] || reader || !controller)
+        return FALSE;
+    start(MANUAL, word, active);
+    if (!reader)
+        return FALSE;
+    reader->inlineLookup = TRUE;
+    return TRUE;
+}
+void playback_leave(void) {
+    if (reader && reader->inlineLookup)
+        cancel(reader);
+    if (pausedForLookup && speaker && speaker->task == PLAY)
+        InterlockedExchange(&speaker->progress.paused, 0);
+    pausedForLookup = FALSE;
+}
 void playback_pause(void) {
+    pausedForLookup = FALSE;
     if (speaker && speaker->task == PLAY && !speaker->discarded) {
         InterlockedXor(&speaker->progress.paused, 1);
         update_player(speaker);
     }
 }
 void playback_stop(void) {
+    cancel_seek();
+    playback_leave();
     if (reader && reader->task == READ)
         cancel(reader);
     if (speaker && speaker->task != LIST) {
@@ -241,10 +293,7 @@ void pronounce(LPCWSTR text) {
         playback_stop();
         return;
     }
-    Preferences prefs = active;
-    if (controller)
-        prefs.speech.rate = playbackRate;
-    start(PLAY, text, prefs);
+    start(PLAY, text, active);
     if (speaker && controller)
         popup_player(text, PLAYER_STARTING, 0, active.speech.repeats);
 }
@@ -290,9 +339,8 @@ static void read_aloud(LPCWSTR text) {
         return;
     }
     controller = active.controller;
-    playbackRate = active.speech.rate;
     if (controller)
-        popup_options(active.fullText, playbackRate);
+        popup_options(active.fullText, active.speech.rate);
     pronounce(text);
 }
 static void enter_text(enum Task requested);
@@ -312,7 +360,15 @@ static void complete(Job **slot, HWND dialog) {
     Selection *s = &j->selection;
     if (slot == &speaker && controller && j->task == PLAY && !j->discarded)
         popup_player(NULL, j->error ? PLAYER_FAILED : PLAYER_FINISHED, 0, 0);
-    if (!j->discarded &&
+    if (!j->discarded && j->inlineLookup) {
+        if (controller && !j->error && j->data) {
+            if (speaker && speaker->task == PLAY && !speaker->discarded &&
+                !InterlockedExchange(&speaker->progress.paused, 1))
+                pausedForLookup = TRUE;
+            popup_inline(j->data, s->text, s->cursor, active.display);
+            j->data = NULL;
+        }
+    } else if (!j->discarded &&
         (slot != &reader || j->task == MANUAL || !s->focus || selection_current(s))) {
         if (j->error) {
             if (slot == &reader && selection_needs_paste(j->error) && selection_current(s))
@@ -335,12 +391,14 @@ static void complete(Job **slot, HWND dialog) {
 }
 void features_tick(HWND dialog) {
     complete(&speaker, dialog);
+    play_pending();
     update_player(speaker);
     complete(&reader, dialog);
     if (!reader && !speaker)
         KillTimer(mainWindow, LEARN_TIMER);
 }
 void features_shutdown(void) {
+    playback_closed();
     cancel(reader);
     cancel(speaker);
     for (int i = 0; i < 2; i++) {
@@ -389,6 +447,7 @@ void features_dialog(HWND h, BOOL reset) {
     SetDlgItemInt(h, 328, p.speech.pause, FALSE);
     CheckDlgButton(h, 329, p.controller);
     CheckDlgButton(h, 336, p.fullText);
+    EnableWindow(GetDlgItem(h, 336), p.controller);
 }
 static BOOL read_dialog(HWND h) {
     draft = active;
@@ -597,6 +656,7 @@ BOOL features_stage(LPCWSTR path) {
 }
 
 void features_commit(void) {
+    playback_closed();
     cancel(reader);
     cancel(speaker);
     popup_settings(draft.enabled[0], draft.display);

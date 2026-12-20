@@ -31,6 +31,7 @@ static DWORD fake_wait(HANDLE cancel, DWORD ms) {
 static HANDLE cancel;
 static int applied;
 static HRESULT WINAPI rate_voice(ISpVoice *v, long rate) {
+    if (rate == 3) return E_NOTIMPL;
     applied = rate;
     return S_OK;
 }
@@ -80,6 +81,10 @@ int main(void) {
     assert(play(&voice, &config, L"Привет", cancel, &progress));
     assert(applied == 2);
     assert(calls == 2 && pauses == 1 && resumes == 1 && held == 2 && delay == 100 && !purges);
+    calls = 0;
+    progress.rateDelta = 3;
+    assert(play(&voice, &config, L"Привет", cancel, &progress));
+    assert(progress.deferred && applied == 2);
     calls = 0;
     stopDuringSpeech = TRUE;
     assert(!play(&voice, &config, L"Привет", cancel, &progress));

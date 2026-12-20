@@ -6,24 +6,52 @@ static inline int skip_stress(wchar_t current, wchar_t previous) {
            wcschr(L"аеёиоуыэюяАЕЁИОУЫЭЮЯ", previous);
 }
 
-// Map each speech boundary to the original text in a multiline Windows edit.
-// The destination needs room for two code units per input unit plus NUL.
-static inline void reading_text(const wchar_t *src, wchar_t *dest, unsigned *positions) {
-    unsigned out = 0, spoken = 0;
+// Index the original UTF-16 text without altering spelling or line endings.
+static inline unsigned reading_text(const wchar_t *src, unsigned *positions) {
+    unsigned i = 0, spoken = 0;
     wchar_t previous = 0;
-    for (; *src; ++src) {
-        if (!skip_stress(*src, previous)) {
-            positions[spoken++] = out;
-            previous = *src;
+    for (; src[i]; ++i) {
+        if (!skip_stress(src[i], previous)) {
+            positions[spoken++] = i;
+            previous = src[i];
         }
-        if (*src == L'\n' && out && src[-1] == L'\r')
-            continue;
-        if (*src == L'\r' || *src == L'\n')
-            dest[out++] = L'\r';
-        dest[out++] = *src == L'\r' ? L'\n' : *src;
     }
-    positions[spoken] = out;
-    dest[out] = 0;
+    positions[spoken] = i;
+    return spoken;
+}
+
+static inline int reading_space(wchar_t c) {
+    return c && wcschr(L" \t\r\n\xa0", c);
+}
+static inline int reading_letter(wchar_t c) {
+    return (c >= L'А' && c <= L'я') || c == L'Ё' || c == L'ё' ||
+           (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+           (c >= L'0' && c <= L'9') || (c >= 0x300 && c <= 0x36f);
+}
+static inline int word_part(const wchar_t *s, unsigned i) {
+    return reading_letter(s[i]) || (i && (s[i] == '-' || s[i] == 0x2010 || s[i] == 0x2011) &&
+                                    reading_letter(s[i-1]) && reading_letter(s[i+1]));
+}
+// Sentence starts plus one end sentinel. Keep decimals and closing quotes intact.
+static inline unsigned sentence_starts(const wchar_t *s, unsigned *starts) {
+    unsigned count = 0, i = 0;
+    while (s[i]) {
+        while (reading_space(s[i])) ++i;
+        if (!s[i]) break;
+        starts[count++] = i;
+        while (s[i]) {
+            wchar_t c = s[i++];
+            if (c == '\r' || c == '\n') break;
+            if (!wcschr(L".!?…", c)) continue;
+            if (c == '.' && i > 1 && s[i-2] >= '0' && s[i-2] <= '9' &&
+                s[i] >= '0' && s[i] <= '9') continue;
+            while (s[i] && wcschr(L".!?…»”\")]", s[i])) ++i;
+            break;
+        }
+    }
+    if (!count) starts[count++] = 0;
+    starts[count] = i;
+    return count;
 }
 
 // Some voices tokenize combining stress marks as word boundaries.

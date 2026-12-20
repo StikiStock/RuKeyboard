@@ -60,8 +60,8 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
             }
             int target = config->rate + InterlockedCompareExchange(&progress->rateDelta, 0, 0);
             if (target != rate) {
-                if (FAILED(ISpVoice_SetRate(voice, target)))
-                    return FALSE;
+                HRESULT changed = ISpVoice_SetRate(voice, target);
+                InterlockedExchange(&progress->deferred, FAILED(changed));
                 rate = target;
             }
             if (tracked)

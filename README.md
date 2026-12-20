@@ -78,13 +78,18 @@ Use **Pin** to keep a card beside the next lookup. Choose **Example** when avail
 
 Select **Я гуля́ю с друзья́ми.** (*I’m walking with friends.*) and press **Ctrl+Alt+S**. The bar shows the full selection and follows each word when the voice supplies timing. For a compact bar, turn off **Show full text and highlight the current word** in **Settings → Speech**.
 
-<p align="center">
-  <img src="docs/images/speak-slate.png" width="380" alt="RuSpeak displays друзьями during the first of three plays, with Pause and Stop controls.">
-</p>
+| To… | In the playback bar |
+| :--- | :--- |
+| Read from a word | Click it. **Previous** and **Next** jump to sentence starts. **Repeat** plays just the current sentence once. |
+| Look up a Russian word | Enable RuHover and hover over the word. A definition pauses playback. Move away to resume. A passage you paused yourself stays paused. |
+| Review earlier lines | Scroll or drag the scrollbar. Click **Follow** to return to the spoken word. Change type size with **A− / A+** or drag the bottom-right corner to resize. |
+| Change speed | **Slower** and **Faster** save your preference. Click the speed label to return to **Normal**. If the driver rejects a live change, try **Replay**. |
+| Keep reading while taking notes | Click **Pin**. Otherwise clicking outside closes the bar. **Esc** or **×** stops playback and clears the passage even when pinned. |
+| Start over | **Stop** keeps the passage for **Replay**. The speech shortcut also stops active playback. |
 
-For listening practice, open **Settings → Speech**, choose an installed Russian Windows SAPI voice and click **Test**. Set **Plays** to `3` and **Pause (ms)** to `2000`, then save. Listen once, repeat during the gap, and check yourself on the last pass.
+For listening practice, open **Settings → Speech**, choose a Russian SAPI voice and click **Test**. Set **Plays** to `3` and **Pause (ms)** to `2000`. Listen once, repeat during the gap, and check yourself on the last pass. Jumping starts a single pass from the new position. Replay restores your full selection and repeat settings.
 
-Use **Pause** and **Resume** to follow at your own pace, or press **Ctrl+Alt+S** again to stop. **Replay** starts the selection again. Use **Slower** and **Faster** to change the speed for this selection and its replays. Some external audio drivers apply changes on replay. Click outside the bar or press **×** to stop and clear the text. The voice chooses its own stress and may pronounce both readings of **замок** alike.
+Word tracking requires timing from the voice. External audio has no word timing. Sentence breaks use punctuation and line endings, so abbreviations may split a sentence. The voice chooses its own stress and may pronounce both readings of **замок** alike.
 
 ## Themes and handwriting
 
@@ -124,7 +129,7 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 <details>
 <summary><strong>Typing, moving the keyboard and changing shortcuts</strong></summary>
 
-- In RU Bind, <kbd>/</kbd> types a period and <kbd>Shift</kbd> + <kbd>/</kbd> types a comma. Press <kbd>Shift</kbd> + <kbd>6</kbd> for **?**. Bindings use US key positions.
+- In RU Bind, <kbd>/</kbd> types a period and <kbd>Shift</kbd> + <kbd>/</kbd> types a comma. Press <kbd>Shift</kbd> + <kbd>6</kbd> for **?**. Bindings use US key positions. Enable **RU Bind punctuation** in **Settings → Keyboard** to add **Shift+1** for `!`, **Shift+4** for `;` and **Shift+7** for `:`.
 - On screen, click **Shift** for one capital or **Caps** for several. Hold **Backspace** to repeat. Move off the key to stop.
 - Drag the header to move the keyboard, or an edge to resize it. Right-click the header to lock its position or size.
 - Change the RU Bind shortcut in **Settings → Keyboard** and the show/hide shortcut in **Settings → General**. RuHover and RuSpeak have their own shortcuts under **Dictionary** and **Speech**.

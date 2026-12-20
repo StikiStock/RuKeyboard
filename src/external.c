@@ -133,7 +133,8 @@ static BOOL play_wave(const Speech *config, HANDLE cancel, SpeechProgress *progr
             if (target != delta) {
                 // Some drivers only support a new sample rate on the next replay.
                 int base = 100 + 4 * config->rate;
-                waveOutSetPlaybackRate(device, MulDiv(65536, base + 4 * target, base));
+                MMRESULT result = waveOutSetPlaybackRate(device, MulDiv(65536, base + 4 * target, base));
+                InterlockedExchange(&progress->deferred, result != MMSYSERR_NOERROR);
                 delta = target;
             }
             BOOL requested = InterlockedCompareExchange(&progress->paused, 0, 0);
