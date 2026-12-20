@@ -1,19 +1,20 @@
 #define STRSAFE_NO_DEPRECATE
 #include "popup.h"
 #include "selection.h"
+#include "speech_text.h"
 #include "russian.h"
 #include "phonetics.h"
 #include <windowsx.h>
 #include <strsafe.h>
 
-enum { CLOSE = 1, PIN, COPY, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, STOP };
+enum { CLOSE = 1, PIN, COPY, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
 typedef struct Card {
     struct Card *next;
     HWND h;
     UINT dpi;
     RECT button[STOP + 1];
     int hover, down, page;
-    BOOL expanded, pin, positioning, placed, dragging;
+    BOOL expanded, pin, positioning, placed, dragging, dragPending;
     PlayerState state;
     int pass, total;
     POINT grab;
@@ -26,7 +27,7 @@ typedef struct Card {
     WCHAR text[512];
 } Card;
 static Card *lookups, player, notice;
-static WCHAR replay[TEXT_LIMIT + 1];
+#include "reader.h"
 static LRESULT CALLBACK card_proc(HWND, UINT, WPARAM, LPARAM);
 static int scale(Card *c, int x) {
     return MulDiv(x, c->dpi, 96);
@@ -45,8 +46,7 @@ static int measure(Card *c, HDC dc, LPCWSTR text, int width, int cap) {
     DrawTextW(dc, text, -1, &box, DT_CALCRECT | DT_NOPREFIX | DT_WORDBREAK);
     return min(cap, MulDiv(box.bottom, 96, c->dpi) + 4);
 }
-// Keep the action row fixed when revealing an example. Reserve its space
-// for initial placement and dragging, without padding the collapsed window.
+// Keep the action row fixed when revealing an example.
 static void measure_entry(Card *c) {
     if (!c->data)
         return;
@@ -80,13 +80,13 @@ static int gloss_y(Card *c) {
 static int toolbar(Card *c) {
     return gloss_y(c) + 11 + c->gloss + (c->grammar ? c->grammar + 8 : 0);
 }
-static int card_height(Card *c, BOOL reserve) {
+static int card_height(Card *c) {
     if (c == &player)
-        return 92;
+        return reading.height;
     if (c == &notice)
         return 148;
     int extra =
-        c->example && (reserve || c->expanded) ? 24 + max(28, c->example) + c->translation : 0;
+        c->example && c->expanded ? 24 + max(28, c->example) + c->translation : 0;
     return toolbar(c) + 40 + extra;
 }
 static BOOL overlaps(Card *c, RECT box) {
@@ -110,26 +110,28 @@ static void position(Card *c) {
     MONITORINFO m = {sizeof(m)};
     GetMonitorInfoW(MonitorFromPoint(c->anchor, MONITOR_DEFAULTTONEAREST), &m);
     RECT r = m.rcWork;
-    int width = min(scale(c, c == &player ? 334 : 356), r.right - r.left);
-    int height = min(scale(c, card_height(c, FALSE)), r.bottom - r.top);
-    int reserve = min(scale(c, card_height(c, TRUE)), r.bottom - r.top);
+    int width = min(scale(c, c == &player ? reading.width : 356), r.right - r.left);
+    if (c == &player)
+        wrap_passage(width, MulDiv(r.bottom - r.top, 96, c->dpi));
+    int height = min(scale(c, card_height(c)), r.bottom - r.top);
     int x = c->anchor.x, y = c->anchor.y;
     if (!c->placed) {
         x += scale(c, 8);
         y += scale(c, 12);
-        if (y + reserve > r.bottom)
-            y = c->above - reserve - scale(c, 8);
+        if (y + height > r.bottom)
+            y = c->above - height - scale(c, 8);
     }
     x = max(r.left, min(x, r.right - width));
-    y = max(r.top, min(y, r.bottom - reserve));
-    if (!c->placed && overlaps(c, (RECT){x, y, x + width, y + reserve})) {
+    y = max(r.top, min(y, r.bottom - height));
+    // Dictionary cards stay at the word or hover point, even over pinned cards.
+    if (!c->data && !c->placed && overlaps(c, (RECT){x, y, x + width, y + height})) {
         // Search nearby positions first. Keep a header visible even when crowded.
         int gap = scale(c, 10), best = INT_MAX, bx = x, by = y;
         for (int i = 0; i < 9; i++) {
             int tx = max(r.left, min(x + (i % 3 - 1) * (width + gap), r.right - width));
-            int ty = max(r.top, min(y + (i / 3 - 1) * (reserve + gap), r.bottom - reserve));
+            int ty = max(r.top, min(y + (i / 3 - 1) * (height + gap), r.bottom - height));
             int distance = abs(tx - x) + abs(ty - y);
-            if (distance < best && !overlaps(c, (RECT){tx, ty, tx + width, ty + reserve})) {
+            if (distance < best && !overlaps(c, (RECT){tx, ty, tx + width, ty + height})) {
                 best = distance;
                 bx = tx;
                 by = ty;
@@ -138,7 +140,7 @@ static void position(Card *c) {
         if (best == INT_MAX) {
             int d = scale(c, 36);
             bx = x + d + width <= r.right ? x + d : max(r.left, x - d);
-            by = y + d + reserve <= r.bottom ? y + d : max(r.top, y - d);
+            by = y + d + height <= r.bottom ? y + d : max(r.top, y - d);
         }
         x = bx;
         y = by;
@@ -158,7 +160,7 @@ static void show(Card *c) {
         wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
         RegisterClassW(&wc);
         c->h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-                               wc.lpszClassName, L"RuKeyboard", WS_POPUP, c->anchor.x, c->anchor.y,
+                               wc.lpszClassName, L"RuKeyboard", WS_POPUP | WS_CLIPCHILDREN, c->anchor.x, c->anchor.y,
                                1, 1, NULL, NULL, wc.hInstance, c);
         if (!c->h)
             return;
@@ -176,6 +178,13 @@ static void show(Card *c) {
         SetTimer(c->h, 1, 60, NULL);
 }
 static void close_card(Card *c) {
+    if (c == &player)
+        leave_definition();
+    if (c == definition) {
+        definition = NULL;
+        playback_leave();
+        reading.looking = FALSE;
+    }
     BOOL dynamic = c->data != NULL;
     if (dynamic) {
         Card **link = &lookups;
@@ -184,8 +193,15 @@ static void close_card(Card *c) {
         if (*link)
             *link = c->next;
     }
+    if (c == &player && reading.mouse)
+        UnhookWindowsHookEx(reading.mouse);
     if (c->h)
         DestroyWindow(c->h);
+    if (c == &player) {
+        if (reading.font)
+            DeleteObject(reading.font);
+        SecureZeroMemory(&reading, sizeof(reading));
+    }
     if (dynamic) {
         SecureZeroMemory(c->data, sizeof(Results));
         free(c->data);
@@ -195,6 +211,28 @@ static void close_card(Card *c) {
     SecureZeroMemory(c, sizeof(*c));
     if (dynamic)
         free(c);
+}
+static void leave_definition(void) {
+    if (!reading.looking && !definition) return;
+    reading.looking = FALSE;
+    playback_leave();
+    Card *old = definition;
+    definition = NULL;
+    if (old && !old->pin) close_card(old);
+}
+void popup_inline(Results *data, LPCWSTR word, POINT cursor, Display settings) {
+    if (!reading.looking || !player.h) {
+        free(data);
+        playback_leave();
+        return;
+    }
+    settings.pinned = settings.pronounce = FALSE;
+
+    popup_result(data, word, cursor, cursor.y, settings);
+    if (lookups && lookups->data == data)
+        definition = lookups;
+    else
+        leave_definition();
 }
 static void prune(BOOL keep, Display settings) {
     for (Card *c = lookups, *next; c; c = next) {
@@ -271,8 +309,23 @@ void popup_player(LPCWSTR text, PlayerState state, int pass, int total) {
         return;
     if (!text && player.state == state && player.pass == pass && player.total == total)
         return;
-    if (text || state > PLAYER_PAUSED || state == PLAYER_WAITING)
+    if (text || state > PLAYER_PAUSED || state == PLAYER_WAITING) {
         SecureZeroMemory(player.text, sizeof(player.text));
+        reading.length = 0;
+    }
+    if (text) {
+        leave_definition();
+        reading.speechBase = reading.offset = reading.sentence = reading.top = 0;
+        reading.deferred = reading.manual = FALSE;
+        reading.hoverWord = reading.pressedWord = reading.lookupWord = -1;
+        reading.wheel = 0;
+        reading.sentences = sentence_starts(replay, reading.starts);
+        reading.spoken = reading_text(replay, reading.positions);
+        if (text != replay) {
+            reading.width = reading.full && wcslen(replay) > 85 ? 496 : 380;
+            reading.customHeight = 0;
+        }
+    }
     player.state = state;
     player.pass = pass;
     player.total = total;
@@ -280,12 +333,27 @@ void popup_player(LPCWSTR text, PlayerState state, int pass, int total) {
         GetCursorPos(&player.anchor);
         player.above = player.anchor.y;
         show(&player);
-    } else
-        InvalidateRect(player.h, NULL, FALSE);
+        if (!player.h)
+            return;
+        reading.mouse = SetWindowsHookExW(WH_MOUSE_LL, outside_click, GetModuleHandleW(NULL), 0);
+        reading.escape = !!(GetAsyncKeyState(VK_ESCAPE) & 0x8000);
+        SetTimer(player.h, 4, 35, NULL);
+    } else if (text)
+        position(&player);
+    InvalidateRect(player.h, NULL, FALSE);
 }
 void popup_word(LPCWSTR text, UINT offset, UINT length) {
     if (!player.h || player.state > PLAYER_PAUSED || offset > TEXT_LIMIT || length > TEXT_LIMIT - offset)
         return;
+    if (reading.full) {
+        if (!length) return;
+        offset += reading.speechBase;
+        if (offset > reading.spoken || length > reading.spoken - offset) return;
+        UINT start = reading.positions[offset], size = reading.positions[offset + length] - start;
+        if (start != reading.offset || size != reading.length)
+            mark_position(start, size);
+        return;
+    }
     length = min(length, ARRAYSIZE(player.text) - 1);
     if (wcslen(player.text) == length && !wcsncmp(player.text, text + offset, length))
         return;
@@ -307,13 +375,14 @@ static void block(HDC dc, RECT r, COLORREF color) {
 static void line(Paint *a, int x, int y, int w, int h, int style, LPCWSTR text, int id) {
     Card *c = a->c;
     RECT r = {scale(c, x), scale(c, y), scale(c, x + w), scale(c, y + h)};
-    if (id) {
+    if (id > 0) {
         c->button[id] = r;
         if (c->hover == id || (id == PIN && c->pin))
             block(a->dc, r, c->down == id || id == PIN ? a->p->selected : a->p->hover);
     }
     SelectObject(a->dc, a->font[style]);
-    SetTextColor(a->dc, id || style == 1 ? a->p->accent : a->p->ink);
+    COLORREF muted = ((a->p->base & 0xfefefe) >> 1) + ((a->p->ink & 0xfefefe) >> 1);
+    SetTextColor(a->dc, id < 0 ? muted : id || style == 1 ? a->p->accent : a->p->ink);
     DrawTextW(a->dc, text, -1, &r,
               DT_NOPREFIX | DT_END_ELLIPSIS | (id ? DT_CENTER : 0) |
                   (h > 40 ? DT_WORDBREAK : DT_SINGLELINE | DT_VCENTER));
@@ -325,32 +394,87 @@ static void paragraph(Paint *a, int y, int width, int height, int style, LPCWSTR
     SetTextColor(a->dc, a->p->ink);
     DrawTextW(a->dc, text, -1, &r, DT_NOPREFIX | DT_WORDBREAK | DT_END_ELLIPSIS);
 }
+static void paint_passage(Paint *a) {
+    int w = reading.width, h = reading.height;
+    SelectObject(a->dc, reading.font);
+    UINT first = reading.starts[reading.sentence], last = reading.starts[reading.sentence+1];
+    for (int n = 0; n < reading.visible && reading.top+n < reading.rows; ++n) {
+        int row = reading.top+n, y = 96 + n*reading.lineHeight;
+        UINT start = reading.row[row].start, end = reading.row[row].end;
+        int left = px_read(14);
+        for (UINT i = start; i < end;) {
+            BOOL word = i >= reading.offset && i < reading.offset+reading.length;
+            BOOL sentence = reading.sentences > 1 && i >= first && i < last;
+            UINT next = end;
+            UINT boundaries[] = {first, last, reading.offset, reading.offset+reading.length};
+            for (size_t j = 0; j < ARRAYSIZE(boundaries); ++j)
+                if (boundaries[j] > i && boundaries[j] < next) next = boundaries[j];
+            RECT r = {left, px_read(y), px_read(14)+reading.advance[next-1],
+                      px_read(y+reading.lineHeight-2)};
+            if (word || sentence)
+                block(a->dc, r, word ? a->p->accent : a->p->hover);
+            SetTextColor(a->dc, word ? a->p->base : a->p->ink);
+            ExtTextOutW(a->dc, left, px_read(y+2), ETO_CLIPPED, &r, replay+i, next-i, NULL);
+            left = r.right;
+            i = next;
+        }
+    }
+    if (reading.rows > reading.visible) {
+        int track = px_read(reading.visible*reading.lineHeight);
+        int thumb = max(px_read(10), track * reading.visible / reading.rows);
+        int top = px_read(96) + (track-thumb)*reading.top/(reading.rows-reading.visible);
+        block(a->dc, (RECT){px_read(w-12), top, px_read(w-8), top+thumb}, a->p->accent);
+    }
+    if (reading.rows > 1 || reading.sentences > 1) {
+        WCHAR progress[40];
+        wsprintfW(progress, L"%u / %u", reading.sentence+1, reading.sentences);
+        line(a, 9, h-37, 76, 30, 0, progress, 0);
+        line(a, 88, h-37, 72, 30, 0, L"Previous", reading.sentence ? BACK_SENTENCE : -1);
+        line(a, 162, h-37, 63, 30, 0, L"Repeat", AGAIN);
+        line(a, 227, h-37, 48, 30, 0, L"Next",
+             reading.sentence+1 < reading.sentences ? FORWARD_SENTENCE : -1);
+        if (reading.manual)
+            line(a, w-97, h-37, 68, 30, 0, L"Follow", FOLLOW);
+    }
+    for (int i = 4; i <= 12; i += 4)
+        for (int j = 4; j <= i; j += 4)
+            block(a->dc, (RECT){px_read(w-j-3), px_read(h-19+i), px_read(w-j-1),
+                                px_read(h-17+i)}, a->p->ink);
+}
 static void paint_player(Paint *a) {
     Card *c = a->c;
-    static LPCWSTR states[] = {L"Starting…", L"Speaking", L"Waiting",    L"Paused",
-                               L"Stopped",   L"Finished", L"Unavailable"};
+    static LPCWSTR states[] = {L"Starting…", L"Speaking", L"Waiting", L"Pausing…", L"Paused",
+                               L"Stopping…", L"Stopped", L"Finished", L"Unavailable"};
     BOOL active = c->state <= PLAYER_PAUSED;
-    WCHAR status[64];
-    if (c->total > 1 && c->pass > 0)
+    WCHAR status[64], rate[32];
+    int w = reading.width;
+    if (reading.deferred && c->state == PLAYER_SPEAKING)
+        lstrcpyW(status, L"Speed on replay");
+    else if (c->total > 1 && c->pass > 0)
         wsprintfW(status, L"%s  ·  %d / %d", states[c->state], c->pass, c->total);
     else
         lstrcpynW(status, states[c->state], ARRAYSIZE(status));
-    line(a, 14, 7, 125, 23, 2, L"RuSpeak", 0);
-    line(a, 14, 31, 138, 22, 0, status, 0);
-    block(a->dc, (RECT){scale(c, 154), scale(c, 13), scale(c, 234), scale(c, 49)}, a->p->selected);
-    line(a, 154, 13, 80, 36, 0,
-         c->state == PLAYER_FAILED   ? L"Retry"
-         : !active                   ? L"Replay"
-         : c->state == PLAYER_PAUSED ? L"Resume"
-                                     : L"Pause",
-         REPLAY);
-    if (active)
-        line(a, 236, 13, 58, 36, 0, L"Stop", STOP);
-    line(a, 296, 13, 32, 36, 2, L"×", CLOSE);
-    if (*c->text)
-        line(a, 14, 55, 306, 32, 1, c->text, 0);
-    else
-        line(a, 14, 55, 306, 32, 0, active ? replay : L"", 0);
+    line(a, 14, 6, 116, 22, 2, L"RuSpeak", 0);
+    line(a, 14, 28, 122, 21, 0, status, 0);
+    line(a, w-240, 10, 58, 36, 0, c->pin ? L"Unpin" : L"Pin", PIN);
+    if (c->state != PLAYER_STOPPING) {
+        block(a->dc, (RECT){px_read(w-178),px_read(10),px_read(w-102),px_read(46)}, a->p->selected);
+        line(a, w-178, 10, 76, 36, 0, c->state == PLAYER_FAILED ? L"Retry" :
+             !active ? L"Replay" : (c->state == PLAYER_PAUSED || c->state == PLAYER_PAUSING) ? L"Resume" : L"Pause", REPLAY);
+    }
+    if (active) line(a, w-100, 10, 54, 36, 0, L"Stop", STOP);
+    line(a, w-43, 10, 34, 36, 2, L"×", CLOSE);
+    wsprintfW(rate, L"Speed %s%d", reading.rate > 0 ? L"+" : L"", reading.rate);
+    line(a, 10, 54, 82, 32, 0, L"− Slower", reading.rate > -10 ? SLOWER : -1);
+    line(a, 94, 54, 86, 32, 0, reading.rate ? rate : L"Normal", NORMAL);
+    line(a, 182, 54, 78, 32, 0, L"Faster +", reading.rate < 10 ? FASTER : -1);
+    block(a->dc, (RECT){px_read(12), px_read(89), px_read(w-12), px_read(89)+1}, a->p->line);
+    if (reading.full) {
+        line(a, w-100, 54, 42, 32, 0, L"A−", reading.size > 14 ? SMALLER : -1);
+        line(a, w-54, 54, 42, 32, 2, L"A+", reading.size < 30 ? LARGER : -1);
+        paint_passage(a);
+    } else
+        line(a, 14, 92, w-28, 32, *c->text ? 1 : 0, *c->text ? c->text : active ? replay : L"", 0);
 }
 static void paint(Card *c) {
     PAINTSTRUCT ps;
@@ -477,6 +601,35 @@ static void action(Card *c, int id) {
         }
         close_card(c);
         return;
+    case SMALLER:
+    case LARGER:
+        if ((id == LARGER && reading.size >= 30) || (id == SMALLER && reading.size <= 14))
+            return;
+        reading.size += id == LARGER ? 2 : -2;
+        position(c);
+        break;
+    case FOLLOW:
+        reading.manual = FALSE;
+        follow_word();
+        break;
+    case AGAIN:
+        read_range(reading.starts[reading.sentence], reading.starts[reading.sentence+1]);
+        break;
+    case BACK_SENTENCE:
+    case FORWARD_SENTENCE: {
+        int index = (int)reading.sentence + (id == BACK_SENTENCE ? -1 : 1);
+        if (index >= 0 && (UINT)index < reading.sentences)
+            read_range(reading.starts[index], lstrlenW(replay));
+        break;
+    }
+    case NORMAL:
+    case SLOWER:
+    case FASTER:
+        if ((id == FASTER && reading.rate >= 10) || (id == SLOWER && reading.rate <= -10))
+            return;
+        reading.rate = id == NORMAL ? 0 : reading.rate + (id == FASTER ? 1 : -1);
+        playback_speed(reading.rate);
+        break;
     case STOP:
         playback_stop();
         return;
@@ -488,6 +641,7 @@ static void action(Card *c, int id) {
         return;
     case PIN:
         c->pin = !c->pin;
+        if (c == &player) break;
         if (c->pin)
             KillTimer(c->h, 1);
         else
@@ -519,8 +673,52 @@ static void action(Card *c, int id) {
     InvalidateRect(c->h, NULL, FALSE);
 }
 static BOOL grip(Card *c, POINT p) {
-    return (c->pin || c == &player) && p.y >= 0 && p.x >= 0 &&
-           p.y < scale(c, c == &player ? 62 : 34) && p.x < scale(c, c == &player ? 150 : 260);
+    return (c->pin || c == &player) && p.x >= 0 && p.y >= 0 &&
+           p.y < scale(c, c == &player ? 54 : 34) &&
+           p.x < scale(c, c == &player ? reading.width : 356);
+}
+static int button_at(Card *c, POINT p) {
+    for (int i = 1; i <= STOP; i++)
+        if (PtInRect(&c->button[i], p))
+            return i;
+    return 0;
+}
+// Attract facing edges only. Align the ends of the same pair when close,
+// so a distant card or an overlapping stack cannot pull the window sideways.
+static int nearer(int a, int b) {
+    return abs(a) <= abs(b) ? a : b;
+}
+static void snap_pair(RECT moving, RECT target, int threshold, int *best, POINT *offset) {
+    int dx = nearer(target.left - moving.right, target.right - moving.left);
+    int dy = nearer(target.top - moving.bottom, target.bottom - moving.top);
+    BOOL side = abs(dx) <= threshold && moving.top < target.bottom && moving.bottom > target.top;
+    BOOL stack = abs(dy) <= threshold && moving.left < target.right && moving.right > target.left;
+    if (!side && !stack)
+        return;
+    if (side && (!stack || abs(dx) <= abs(dy))) {
+        dy = nearer(target.top - moving.top, target.bottom - moving.bottom);
+        if (abs(dy) > threshold) dy = 0;
+    } else {
+        dx = nearer(target.left - moving.left, target.right - moving.right);
+        if (abs(dx) > threshold) dx = 0;
+    }
+    int distance = dx * dx + dy * dy;
+    if (distance < *best) {
+        *best = distance;
+        *offset = (POINT){dx, dy};
+    }
+}
+static POINT snap_cards(Card *c, POINT next, int width, int height) {
+    if (!c->pin) return next;
+    RECT moving = {next.x, next.y, next.x + width, next.y + height};
+    POINT offset = {0};
+    int best = INT_MAX;
+    for (Card *other = &player; other; other = other == &player ? lookups : other->next) {
+        RECT target;
+        if (other != c && other->pin && other->h && GetWindowRect(other->h, &target))
+            snap_pair(moving, target, scale(c, SNAP_DISTANCE), &best, &offset);
+    }
+    return (POINT){next.x + offset.x, next.y + offset.y};
 }
 static void move_card(Card *c) {
     POINT p;
@@ -529,18 +727,62 @@ static void move_card(Card *c) {
     POINT next = {p.x - c->grab.x, p.y - c->grab.y};
     if (next.x == c->anchor.x && next.y == c->anchor.y)
         return;
-    // Keep room for the expanded card without redrawing or changing Z order.
+    // Snap against visible edges, including when a dictionary example is collapsed.
+    RECT actual;
+    if (!GetWindowRect(c->h, &actual)) return;
+    int width = actual.right - actual.left, height = actual.bottom - actual.top;
+    next = snap_cards(c, next, width, height);
     MONITORINFO m = {sizeof(m)};
     if (!GetMonitorInfoW(MonitorFromPoint(next, MONITOR_DEFAULTTONEAREST), &m))
         return;
     RECT r = m.rcWork;
-    next.x = max(r.left, min(next.x, r.right - scale(c, c == &player ? 334 : 356)));
-    next.y = max(r.top, min(next.y, r.bottom - scale(c, card_height(c, TRUE))));
+    next.x = max(r.left, min(next.x, r.right - width));
+    next.y = max(r.top, min(next.y, r.bottom - height));
     if (next.x == c->anchor.x && next.y == c->anchor.y)
         return;
     c->anchor = next;
     SetWindowPos(c->h, NULL, next.x, next.y, 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+static BOOL resize_corner(POINT p) {
+    return reading.full && p.x >= px_read(reading.width-20) && p.y >= px_read(reading.height-20);
+}
+static void player_tick(void) {
+    BOOL escape = !!(GetAsyncKeyState(VK_ESCAPE) & 0x8000);
+    POINT p;
+    if (!GetCursorPos(&p)) return;
+    if ((escape && !reading.escape) ||
+        (!reading.mouse && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) &&
+         !player.dragging && !reading.sizing && outside_player(p))) {
+        action(&player, CLOSE);
+        return;
+    }
+    reading.escape = escape;
+    DWORD now = GetTickCount();
+    if (definition && inside(definition->h, p)) {
+        reading.leaveTime = now;
+        return;
+    }
+    ScreenToClient(player.h, &p);
+    int index = word_at(p);
+    if (reading.looking) {
+        if (index == reading.lookupWord) reading.leaveTime = now;
+        else if (now - reading.leaveTime > 420) leave_definition();
+        return;
+    }
+    if (index < 0 || reading.hoverWord != index || player.dragging || reading.sizing ||
+        player.down || now - reading.hoverTime < 650) return;
+    reading.hoverWord = -1;
+    UINT end = index;
+    while (word_part(replay, end)) ++end;
+    if (end-index > 127) return;
+    WCHAR word[128] = {0};
+    wmemcpy(word, replay+index, end-index);
+    if (russian_text(word) && playback_lookup(word)) {
+        reading.looking = TRUE;
+        reading.lookupWord = index;
+        reading.leaveTime = now;
+    }
 }
 static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     Card *c = (Card *)GetWindowLongPtrW(h, GWLP_USERDATA);
@@ -571,24 +813,50 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         POINT p;
         GetCursorPos(&p);
         ScreenToClient(h, &p);
-        if (grip(c, p)) {
+        if (c == &player && resize_corner(p)) {
+            SetCursor(LoadCursorW(NULL, IDC_SIZENWSE));
+            return TRUE;
+        }
+        if (c == &player && (on_scrollbar(p) || word_at(p) >= 0)) {
+            SetCursor(LoadCursorW(NULL, IDC_HAND));
+            return TRUE;
+        }
+        if (grip(c, p) && !button_at(c, p)) {
             SetCursor(LoadCursorW(NULL, IDC_SIZEALL));
             return TRUE;
         }
-        for (int i = 1; i <= STOP; i++)
-            if (PtInRect(&c->button[i], p)) {
-                SetCursor(LoadCursorW(NULL, IDC_HAND));
-                return TRUE;
-            }
+        if (button_at(c, p)) {
+            SetCursor(LoadCursorW(NULL, IDC_HAND));
+            return TRUE;
+        }
         break;
     }
+    case WM_MOUSEWHEEL:
+        if (c == &player && reading.rows > reading.visible) {
+            reading.wheel += GET_WHEEL_DELTA_WPARAM(wp);
+            int steps = reading.wheel / WHEEL_DELTA;
+            reading.wheel %= WHEEL_DELTA;
+            if (steps) {
+                reading.top = max(0, min(reading.rows-reading.visible, reading.top-steps*3));
+                reading.manual = TRUE;
+                reading.hoverWord = -1;
+                InvalidateRect(h, NULL, FALSE);
+            }
+            return 0;
+        }
+        break;
     case WM_CANCELMODE:
     case WM_CAPTURECHANGED:
+        if (c == &player) {
+            reading.sizing = reading.scrolling = FALSE;
+            reading.pressedWord = -1;
+        }
         KillTimer(h, 3);
-        c->dragging = FALSE;
+        c->dragging = c->dragPending = FALSE;
         c->down = 0;
         return 0;
     case WM_MOUSELEAVE:
+        if (c == &player) reading.hoverWord = -1;
         c->hover = 0;
         InvalidateRect(h, NULL, FALSE);
         return 0;
@@ -596,13 +864,73 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDOWN:
     case WM_LBUTTONUP: {
         POINT p = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        // A title button remains clickable until the pointer crosses the drag threshold.
+        if (c->dragPending && msg == WM_MOUSEMOVE &&
+            (abs(p.x - c->grab.x) >= GetSystemMetrics(SM_CXDRAG) ||
+             abs(p.y - c->grab.y) >= GetSystemMetrics(SM_CYDRAG))) {
+            c->dragPending = FALSE;
+            c->dragging = TRUE;
+            c->down = c->hover = 0;
+            SetTimer(h, 3, 16, NULL);
+            InvalidateRect(h, NULL, FALSE);
+        }
+        if (c == &player && !c->dragging && !c->dragPending) {
+            if (msg == WM_LBUTTONDOWN && on_scrollbar(p)) {
+                reading.scrolling = TRUE;
+                SetCapture(h);
+            }
+            if (reading.scrolling) {
+                scroll_to(p);
+                if (msg == WM_LBUTTONUP || !(wp & MK_LBUTTON)) {
+                    reading.scrolling = FALSE;
+                    ReleaseCapture();
+                }
+                return 0;
+            }
+            if (msg == WM_LBUTTONDOWN && resize_corner(p)) {
+                reading.sizing = TRUE;
+                SetCapture(h);
+                return 0;
+            }
+            if (reading.sizing) {
+                if (msg == WM_LBUTTONUP || !(wp & MK_LBUTTON)) {
+                    reading.sizing = FALSE;
+                    ReleaseCapture();
+                } else {
+                    reading.width = max(380, min(960, MulDiv(p.x,96,c->dpi)+8));
+                    reading.customHeight = max(135, min(900, MulDiv(p.y,96,c->dpi)+8));
+                    position(c);
+                }
+                return 0;
+            }
+            int index = word_at(p);
+            if (msg == WM_MOUSEMOVE && index != reading.hoverWord) {
+                reading.hoverWord = index;
+                reading.hoverTime = GetTickCount();
+            }
+            if (msg == WM_LBUTTONDOWN && index >= 0) {
+                reading.pressedWord = index;
+                SetCapture(h);
+                return 0;
+            }
+            if (msg == WM_LBUTTONUP && reading.pressedWord >= 0) {
+                int pressed = reading.pressedWord;
+                reading.pressedWord = reading.hoverWord = -1;
+                ReleaseCapture();
+                if (index == pressed) read_range(index, lstrlenW(replay));
+                return 0;
+            }
+        }
         if (msg == WM_LBUTTONDOWN && grip(c, p)) {
             c->grab = p;
-            c->dragging = TRUE;
-            c->down = 0;
-            SetCapture(h);
-            SetTimer(h, 3, 16, NULL);
-            return 0;
+            c->dragPending = button_at(c, p) != 0;
+            if (!c->dragPending) {
+                c->dragging = TRUE;
+                c->down = 0;
+                SetCapture(h);
+                SetTimer(h, 3, 16, NULL);
+                return 0;
+            }
         }
         if (c->dragging) {
             if (msg == WM_MOUSEMOVE || msg == WM_LBUTTONUP)
@@ -614,10 +942,7 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         }
-        int id = 0;
-        for (int i = 1; i <= STOP; i++)
-            if (PtInRect(&c->button[i], p))
-                id = i;
+        int id = button_at(c, p);
         if (msg == WM_MOUSEMOVE) {
             TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, h, 0};
             TrackMouseEvent(&track);
@@ -629,6 +954,7 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             SetCapture(h);
         } else {
             int was = c->down;
+            c->dragPending = FALSE;
             c->down = 0;
             ReleaseCapture();
             if (id && id == was) {
@@ -640,6 +966,10 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_TIMER: {
+        if (c == &player && wp == 4) {
+            player_tick();
+            return 0;
+        }
         if (wp == 3) {
             if (c->dragging)
                 move_card(c);

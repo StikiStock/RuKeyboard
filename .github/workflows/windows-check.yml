@@ -2,7 +2,7 @@ name: Windows build and transcription tests
 on:
   push:
     branches: [main]
-    paths: ['docs/releases/v1.7.0.md']
+    paths: ['docs/releases/v1.8.0.md']
   pull_request:
     paths:
       - 'src/**'
@@ -55,6 +55,15 @@ jobs:
           call build.cmd test || exit /b 1
           if not exist RuKeyboard.exe exit /b 1
           if not exist RuKeyboardTest.exe exit /b 1
+      - name: Check keyboard routing, playback controls and reading highlights
+        shell: cmd
+        run: |
+          zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests\input.c src\features.c src\selection.c src\speech.c src\external.c src\dictionary.c src\russian.c src\popup.c src\phonetics.c -lole32 -loleaut32 -lgdi32 -luser32 -lshell32 -ladvapi32 -lcomctl32 -ldwmapi -lwinmm -o tests\input.exe || exit /b 1
+          tests\input.exe || exit /b 1
+          zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests\speech.c src\external.c -lwinmm -lole32 -o tests\speech.exe || exit /b 1
+          tests\speech.exe || exit /b 1
+          zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests\cards.c src\russian.c src\phonetics.c -luser32 -lgdi32 -o tests\cards.exe || exit /b 1
+          tests\cards.exe || exit /b 1
       - name: Check SAPI word events
         shell: cmd
         run: |
@@ -132,10 +141,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v1.7.0 >/dev/null 2>&1; then exit 0; fi
-          cp docs/releases/v1.7.0.md notes.md
+          if gh release view v1.8.0 >/dev/null 2>&1; then exit 0; fi
+          cp docs/releases/v1.8.0.md notes.md
           printf '\n### SHA-256\n\n```\n' >> notes.md
           cat checksums.txt >> notes.md
           printf '```\n' >> notes.md
-          gh release create v1.7.0 --target "$GITHUB_SHA" --title "RuKeyboard 1.7.0 — Follow spoken words" --notes-file notes.md RuKeyboard-windows-x64.zip RuKeyboard-dictionary.zip
-          gh release view v1.7.0 --json url,assets,tagName
+          gh release create v1.8.0 --target "$GITHUB_SHA" --title "RuKeyboard 1.8.0 — Read along with RuSpeak" --notes-file notes.md RuKeyboard-windows-x64.zip RuKeyboard-dictionary.zip
+          gh release view v1.8.0 --json url,assets,tagName

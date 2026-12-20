@@ -1,11 +1,13 @@
 #pragma once
 #include "dictionary.h"
+
+enum { SNAP_DISTANCE = 10 }; // Logical pixels at 96 DPI.
 typedef struct {
     LPCWSTR name;
     COLORREF base, ink, line, hover, selected, accent;
 } Palette;
 typedef struct {
-    BOOL stress, grammar, examples, cursor, pinned, pronounce, transcription;
+    BOOL stress, grammar, examples, pinned, pronounce, transcription;
 } Display;
 const Palette *palette(void);
 UINT window_dpi(HWND h);
@@ -21,12 +23,21 @@ typedef enum {
     PLAYER_STARTING,
     PLAYER_SPEAKING,
     PLAYER_WAITING,
+    PLAYER_PAUSING,
     PLAYER_PAUSED,
+    PLAYER_STOPPING,
     PLAYER_STOPPED,
     PLAYER_FINISHED,
     PLAYER_FAILED
 } PlayerState;
 void playback_pause(void);
+void playback_speed(int rate);
+void playback_seek(LPCWSTR text, UINT begin, UINT end);
+BOOL playback_lookup(LPCWSTR word);
+void playback_leave(void);
+void popup_deferred(BOOL deferred);
+void popup_inline(Results *data, LPCWSTR word, POINT cursor, Display settings);
+void popup_options(BOOL fullText, int rate);
 void popup_settings(BOOL enabled, Display settings);
 void popup_player(LPCWSTR text, PlayerState state, int pass, int total);
 

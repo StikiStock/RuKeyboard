@@ -95,9 +95,11 @@ Keys outside the three rows keep their normal function.
         я ч с м и т ь б ю
         з х ц ж б н м ь ю
 
-In Bind mode, use / for a period and Shift+/ for a comma. Press backslash
-after a vowel for a combining stress mark. Holding backslash adds only one
-mark. These bindings use US key positions on all three layouts.
+In Bind mode, use / for a period, Shift+/ for a comma and Shift+6 for a
+question mark. In Settings > Keyboard, optional RU Bind punctuation adds
+Shift+1 (!), Shift+4 (;) and Shift+7 (:). Press backslash after a vowel
+for a combining stress mark. Holding backslash adds only one mark.
+These bindings use US key positions on all three layouts.
 
 RuKeyboard uses a Windows keyboard hook only while physical mode is on
 and the window is visible. Hiding suspends it until the keyboard is shown.
@@ -130,7 +132,17 @@ tray menu after enabling a learning tool.
 - Settings > Speech > Refresh. Choose an installed Russian SAPI voice and
   press Test. Enable RuSpeak and save. Ctrl+Alt+S reads a selection. Press
   again to stop. Adjust speed, volume, repetition and pauses in Speech.
-  Pause requests a word boundary with Windows SAPI. Timing varies by voice.
+  Slower and Faster save your preference. Click the speed to reset it.
+  Some drivers require Replay for a speed change. Pin keeps the bar open
+  when clicking outside. Esc or the close button stops and clears it.
+  Click a word to read from it. Previous and Next move by sentence.
+  Repeat reads one sentence once. Replay restores the whole passage.
+  With RuHover enabled, hover over a word to pause for its definition.
+  Move away to resume. Use A- and A+ to adjust type size. Drag the lower
+  right corner to resize. Scroll to review, then click Follow to return.
+  Turn off full text in Speech for a compact bar.
+  Pause uses direct audio controls when available. Other SAPI voices may
+  finish a word first. Stop cancels playback and keeps the text for Replay.
 - Advanced speech is optional. Only allow trusted external programs. They
   receive the text and may send it online. The playback controller retains
   text until closed. Disable the controller to discard text after playback.

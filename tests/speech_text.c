@@ -1,5 +1,6 @@
 #include "../src/speech_text.h"
 #include <stdio.h>
+#include <assert.h>
 
 int main(void) {
     static const struct { const wchar_t *input, *expected; } cases[] = {
@@ -19,6 +20,15 @@ int main(void) {
             }
         }
     }
+    unsigned positions[32];
+    assert(reading_text(L"да́ да́\nдом\r\nя", positions) == 12);
+    assert(positions[2] == 3 && positions[3] == 4 && positions[5] == 7);
+    assert(positions[6] == 8 && positions[11] == 13 && positions[12] == 14);
+    const wchar_t *sample = L"  «Да?!»  Цена 3.14.\r\nПотом… Ещё!";
+    assert(sentence_starts(sample, positions) == 4);
+    assert(positions[0] == 2 && sample[positions[1]] == L'Ц' && sample[positions[2]] == L'П');
+    assert(sample[positions[3]] == L'Е' && positions[4] == wcslen(sample));
+    assert(word_part(L"по-русски", 2) && !word_part(L"да - нет", 3));
     puts("Speech text checks passed");
     return 0;
 }

@@ -24,7 +24,7 @@ enum { LETTER, CAPS, SHIFT, BACK, ENTER, SPACE, STRESS, THEME, SETTINGS, HIDE, Q
 typedef struct {
     RECT box;
     int action;
-    WCHAR text[16], latin[2];
+    WCHAR text[16], latin[4];
     UINT scan;
 } Key;
 static Key keys[64];
@@ -62,7 +62,7 @@ static int iconSize, headerVariant;
 enum { MIN_OPACITY = 20, LIGHT_ICON = 2, DARK_ICON = 3 };
 typedef struct {
     int opacity, zoom, hints;
-    BOOL opaqueHover, lockMove, lockSize, snap, sounds, hideOnClose;
+    BOOL opaqueHover, lockMove, lockSize, snap, sounds, hideOnClose, punctuation;
 } Options;
 static Options options, previousOptions;
 static UINT dpi = 96;
@@ -373,10 +373,10 @@ static void choices(HWND h, int id, LPCWSTR name) {
 
 static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
-                                  {213, 212, 238, 222, 223, 224, 233, 225, 234, 235},
+                                  {213, 212, 238, 222, 223, 224, 233, 225, 234, 235, 239},
                                   {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237},
-                                  {300,301,302,303,304,305,306,307,308,309,310,311,312},
-                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335}};
+                                  {300,301,302,303,304,305,306,308,309,310,311,312},
+                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
@@ -435,6 +435,7 @@ static void syncLayout(HWND h) {
     SetDlgItemTextW(h, 238, mapping.hasCustom ? L"Edit custom…" : L"Customize…");
 }
 static void syncOptions(HWND h) {
+    CheckDlgButton(h, 239, options.punctuation);
     CheckDlgButton(h, 233, options.sounds);
     CheckDlgButton(h, 221, options.opaqueHover);
     CheckDlgButton(h, 227, options.lockMove);
@@ -475,8 +476,8 @@ static void initExtras(HWND h) {
 }
 static void restoreDefaults(HWND h) {
     if (MessageBoxW(h,
-                    L"Restore default settings, including the shortcut and startup option? Select "
-                    L"Save to keep the changes.",
+                    L"Reset all settings, including shortcuts and startup?\n"
+                    L"Your saved custom layout will be preserved. Click Save to apply changes.",
                     TITLE, MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
         return;
     options = (Options){.opacity = 100, .zoom = 3};
@@ -495,6 +496,7 @@ static void preview(HWND h) {
     int choice = (int)SendDlgItemMessageW(h, 214, CB_GETCURSEL, 0, 0);
     options.zoom = limit((int)SendDlgItemMessageW(h, 217, CB_GETCURSEL, 0, 0), 0, 7);
     options.hints = limit((int)SendDlgItemMessageW(h, 223, CB_GETCURSEL, 0, 0), 0, 2);
+    options.punctuation = IsDlgButtonChecked(h, 239) == BST_CHECKED;
     options.sounds = IsDlgButtonChecked(h, 233) == BST_CHECKED;
     options.opaqueHover = IsDlgButtonChecked(h, 221) == BST_CHECKED;
     options.hideOnClose = IsDlgButtonChecked(h, 211) == BST_CHECKED;
@@ -544,6 +546,7 @@ static BOOL stageSettings(WCHAR *path, WORD show, WORD mode) {
         return FALSE;
     const struct { LPCWSTR name; int value; } values[] = {
         {L"HideOnClose", options.hideOnClose}, {L"Opacity", options.opacity}, {L"Sounds", options.sounds},
+        {L"Punctuation", options.punctuation},
         {L"Hover", options.opaqueHover}, {L"LetterSize", options.zoom},
         {L"Hints", options.hints}, {L"Snap", options.snap}, {L"LockMove", options.lockMove},
         {L"LockSize", options.lockSize}, {L"Shortcut", show}, {L"ModeKey", mode},
@@ -719,6 +722,10 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             resetPosition();
             positionDialog(h);
             return TRUE;
+        case 329:
+            EnableWindow(GetDlgItem(h, 336), IsDlgButtonChecked(h, 329));
+            return TRUE;
+        case 239:
         case 233:
         case 221:
         case 227:
@@ -839,6 +846,7 @@ static void settings(void) {
     SetForegroundWindow(dialog);
 }
 static HHOOK physicalHook;
+static UINT shiftsHeld;
 static BOOL physicalWanted, hardwareShift, hardwareCaps, backHeld;
 static DWORD lastAccentTime;
 static HWND accentFocus;
@@ -868,7 +876,11 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
     BOOL skip = menuActive || recording || !fg || fg == mainWin || fg == dialog ||
                 !IsWindowVisible(mainWin) || (dialog && GetAncestor(fg, GA_ROOTOWNER) == mainWin);
     if (vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_SHIFT) {
-        hardwareShift = !up || isHeld(vk == VK_RSHIFT ? VK_LSHIFT : VK_RSHIFT);
+        UINT side = vk == VK_RSHIFT || (vk == VK_SHIFT && scan == 0x36) ? 2 : 1;
+        if (!up && (shiftsHeld & side))
+            return CallNextHookEx(NULL, code, event, data);
+        shiftsHeld = up ? shiftsHeld & ~side : shiftsHeld | side;
+        hardwareShift = shiftsHeld != 0;
         PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, !up && !skip && !bypassModifiers() ? 1 : 0);
         return CallNextHookEx(NULL, code, event, data);
     }
@@ -914,7 +926,12 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
     }
     // US slash and backslash positions are free in all three arrangements.
     WCHAR symbol = 0;
-    if (scan == 0x35)
+    if (scan == 0x07 && (hardwareShift || shift || routes[scan] == TRANSLATED))
+        symbol = L'?';
+    else if (options.punctuation && (hardwareShift || shift || routes[scan] == TRANSLATED) &&
+             (scan == 0x02 || scan == 0x05 || scan == 0x08))
+        symbol = scan == 0x02 ? L'!' : scan == 0x05 ? L';' : L':';
+    else if (scan == 0x35)
         symbol = (hardwareShift || shift) ? L',' : L'.';
     else if (scan == 0x2b && (!hardwareShift || routes[scan] == TRANSLATED))
         symbol = 0x0301;
@@ -959,6 +976,7 @@ static void suspendPhysical(void) {
     if (physicalHook)
         UnhookWindowsHookEx(physicalHook);
     physicalHook = NULL;
+    shiftsHeld = 0;
     hardwareShift = hardwareCaps = backHeld = FALSE;
     ZeroMemory(routes, sizeof(routes));
     ZeroMemory(highlightUntil, sizeof(highlightUntil));
@@ -968,7 +986,8 @@ static void setPhysical(BOOL on) {
     suspendPhysical();
     physicalWanted = on;
     if (on) {
-        hardwareShift = isHeld(VK_SHIFT);
+        shiftsHeld = (isHeld(VK_LSHIFT) ? 1 : 0) | (isHeld(VK_RSHIFT) ? 2 : 0);
+        hardwareShift = shiftsHeld != 0;
         hardwareCaps = (GetKeyState(VK_CAPITAL) & 1) != 0;
         physicalHook = SetWindowsHookExW(WH_KEYBOARD_LL, translatePhysical, instance, 0);
         if (!physicalHook) {
@@ -1218,6 +1237,7 @@ static BOOL sendKey(WORD vk, WORD unicode, BOOL withShift) {
 // All printable characters go through Unicode packets, independent of input language.
 static void chooseTheme(int selection) {
     theme = selection;
+    updateTips(mainWin);
     popup_refresh();
     if (dialog)
         SendDlgItemMessageW(dialog, 206, CB_SETCURSEL, theme, 0);
@@ -1309,7 +1329,7 @@ static void add(int x, int y, int w, int h, int action, LPCWSTR s) {
     SetRect(&k->box, x, y, x + w, y + h);
     k->action = action;
     k->scan = action == BACK ? 14 : action == ENTER ? 28 : action == SPACE ? 57 : 0;
-    k->latin[0] = 0;
+    ZeroMemory(k->latin, sizeof(k->latin));
     lstrcpynW(k->text, s, 16);
 }
 static void layout(int w, int h) {
@@ -1330,6 +1350,7 @@ static void layout(int w, int h) {
     int modeWidth = limit(header * 17 / 10, 58, 86);
     add(modeLeft, 0, modeWidth, b, PHYSICAL, L"");
     LPCWSTR letters = activeLayout()->letters;
+    BOOL showHints = physicalHook || options.hints == 1 || (!options.hints && mapping.selected == PHONETIC);
     for (int i = 0; i < 3; i++, y += row) {
         x = pad;
         if (i) {
@@ -1343,14 +1364,18 @@ static void layout(int w, int h) {
                 CharUpperBuffW(s, 1);
             add(x, y, unit, row, LETTER, s);
             keys[count - 1].scan = scans[i][c];
-            if (physicalHook || options.hints == 1 || (!options.hints && mapping.selected == PHONETIC))
+            if (showHints)
                 keys[count - 1].latin[0] = hints[i][c];
             x += unit;
         }
         if (i == 2) {
             add(x, y, unit, row, LETTER, L",");
+            if (showHints)
+                lstrcpyW(keys[count - 1].latin, L"S+/");
             x += unit;
             add(x, y, unit, row, LETTER, L".");
+            if (showHints)
+                lstrcpyW(keys[count - 1].latin, L"/");
             x += unit;
         }
         add(x, y, end - x, row,
@@ -1370,6 +1395,10 @@ static void layout(int w, int h) {
             x += 4 * unit;
         }
         add(x, y, unit, bottom, LETTER, punctuation[i]);
+        if (*punctuation[i] == L'?')
+            keys[count - 1].scan = 0x07;
+        else if (options.punctuation)
+            keys[count - 1].scan = i == 0 ? 2 : i == 4 ? 8 : i == 5 ? 5 : 0;
         x += unit;
     }
     add(x, y, end - x, bottom, STRESS, unit < 43 ? L"Ударение" : L"а́  Ударение");
@@ -1589,12 +1618,15 @@ static void arrangeHeader(HWND h) {
     int left = pad + header - 10 + header / 5;
     RECT *mode = &keys[4].box;
     int width = mode->right - mode->left;
-    int right = keys[0].box.left;
-    int space = max(0, right - width - left - 9);
     prepareFonts(min(unit, row));
     HDC dc = GetDC(h);
     HFONT old = SelectObject(dc, bar);
     SIZE size = {0};
+    LPCWSTR name = theme == SYSTEM_THEME ? L"Windows" : palette()->name;
+    GetTextExtentPoint32W(dc, name, lstrlenW(name), &size);
+    // Match the gear's side insets, with a small fixed icon-to-label gap.
+    int right = keys[0].box.left = keys[0].box.right - header - 4 - size.cx;
+    int space = max(0, right - width - left - 9);
     lstrcpyW(shortcutLabel, L"No shortcut");
     for (int pass = 0; pass < 2; pass++) {
         if (registered)
@@ -1640,7 +1672,7 @@ static void updateTips(HWND h) {
     lstrcatW(modeTip, physicalHook
         ? L"Return to normal typing."
         : L"Type Russian with your physical keyboard.\r\n"
-          L"US positions: / period, Shift+/ comma, backslash stress.");
+          L"US positions: / period, Shift+/ comma, Shift+6 ?, backslash stress.");
     for (int i = 0; i < count; i++) {
         LPWSTR text = NULL;
         switch (keys[i].action) {
@@ -1766,9 +1798,8 @@ static void paint(HWND h) {
                 SIZE text = {0};
                 GetTextExtentPoint32W(dc, name, lstrlenW(name), &text);
                 SelectObject(dc, old);
-                // Center the pair with half the former gap, preserving the full hit area.
                 int spare = r.right - r.left - symbolSize() - text.cx;
-                int gap = max(0, (spare - 4 + 2) / 4);
+                int gap = 4;
                 symbol.left = r.left + max(0, (spare - gap) / 2);
                 symbol.right = symbol.left + symbolSize();
                 r.left = symbol.right + gap;
@@ -1781,6 +1812,8 @@ static void paint(HWND h) {
         if (k.latin[0]) {
             int a = limit(size / 5, 9, 14);
             RECT corner = {r.left + 1, r.top + 1, r.left + a + 5, r.top + a + 4};
+            if (k.latin[1])
+                corner.right = min(r.right, r.left + 2 * a + 6);
             label(dc, corner, hintFont, k.latin, p->ink);
             if (size < 38)
                 r.left += 6;
@@ -1951,7 +1984,7 @@ static void drag(HWND h, const POINT *buttonUp) {
         GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &m);
         RECT a = m.rcWork;
         if (options.snap) {
-            int snap = px(10);
+            int snap = px(SNAP_DISTANCE);
             if (abs(r.left - a.left) <= snap)
                 OffsetRect(&r, a.left - r.left, 0);
             else if (abs(r.right - a.right) <= snap)
@@ -2320,7 +2353,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
                         !!readInt(L"LockSize", 0),
                         !!readInt(L"Snap", 0),
                         !!readInt(L"Sounds", 0),
-                        !!readInt(L"HideOnClose", 0)};
+                        !!readInt(L"HideOnClose", 0),
+                        !!readInt(L"Punctuation", 0)};
     theme = limit(readInt(L"Theme", 0), 0, SYSTEM_THEME);
     int savedFont = readInt(L"Font", 0);
     for (int i = 0; i < ARRAYSIZE(fontIds); i++)
