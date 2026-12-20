@@ -87,6 +87,7 @@ Select **Я гуля́ю с друзья́ми.** (*I’m walking with friends.*
 | Review earlier lines | Scroll or drag the scrollbar. Click **Follow** to return to the spoken word. Change type size with **A− / A+** or drag the bottom-right corner to resize. |
 | Change speed | **Slower** and **Faster** save your preference. Click the speed label to return to **Normal**. If the driver rejects a live change, try **Replay**. |
 | Keep reading while taking notes | Click **Pin**. Otherwise clicking outside closes the bar. **Esc** or **×** stops playback and clears the passage even when pinned. |
+| Pause and resume | **Pause** requests an audio pause. **Pausing…** changes to **Paused** when the playback worker confirms it. Some voices finish a word first. |
 | Start over | **Stop** keeps the passage for **Replay**. The speech shortcut also stops active playback. |
 
 For listening practice, open **Settings → Speech**, choose a Russian SAPI voice and click **Test**. Set **Plays** to `3` and **Pause (ms)** to `2000`. Listen once, repeat during the gap, and check yourself on the last pass. Jumping starts a single pass from the new position. Replay restores your full selection and repeat settings.

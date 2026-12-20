@@ -141,7 +141,8 @@ tray menu after enabling a learning tool.
   Move away to resume. Use A- and A+ to adjust type size. Drag the lower
   right corner to resize. Scroll to review, then click Follow to return.
   Turn off full text in Speech for a compact bar.
-  Pause requests a word boundary with Windows SAPI. Timing varies by voice.
+  Pause uses direct audio controls when available. Other SAPI voices may
+  finish a word first. Stop cancels playback and keeps the text for Replay.
 - Advanced speech is optional. Only allow trusted external programs. They
   receive the text and may send it online. The playback controller retains
   text until closed. Disable the controller to discard text after playback.

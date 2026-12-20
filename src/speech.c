@@ -17,12 +17,14 @@ BOOL speech_wait(const Speech *config, HANDLE cancel, SpeechProgress *progress, 
         InterlockedExchange(&progress->pass, -n);
     while (remaining || InterlockedCompareExchange(&progress->paused, 0, 0)) {
         BOOL paused = InterlockedCompareExchange(&progress->paused, 0, 0);
+        InterlockedExchange(&progress->pauseApplied, paused);
         DWORD tick = paused ? 35 : min(remaining, 35);
         if (WaitForSingleObject(cancel, tick) != WAIT_TIMEOUT)
             return FALSE;
         if (!paused)
             remaining -= tick;
     }
+    InterlockedExchange(&progress->pauseApplied, FALSE);
     return WaitForSingleObject(cancel, 0) == WAIT_TIMEOUT;
 }
 
@@ -38,7 +40,18 @@ static void poll_words(ISpVoice *voice, ULONG stream, size_t length, SpeechProgr
     }
 }
 
-static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE cancel,
+// Use only the output of this private voice. A stream or a third-party
+// provider may have no audio interface, so keep the SAPI boundary fallback.
+static BOOL running(ISpAudio *audio) {
+    SPAUDIOSTATUS status;
+    return audio && ISpAudio_GetStatus(audio, &status) == S_OK && status.State == SPAS_RUN;
+}
+static void halt(ISpVoice *voice, ISpAudio *audio, BOOL devicePaused) {
+    if (devicePaused || running(audio))
+        ISpAudio_SetState(audio, SPAS_STOP, 0);
+    ISpVoice_Speak(voice, NULL, SPF_PURGEBEFORESPEAK | SPF_ASYNC, NULL);
+}
+static BOOL play(ISpVoice *voice, ISpAudio *audio, const Speech *config, LPCWSTR text, HANDLE cancel,
                  SpeechProgress *progress) {
     const ULONGLONG words = SPFEI(SPEI_WORD_BOUNDARY);
     BOOL tracked = SUCCEEDED(ISpVoice_SetInterest(voice, words, words));
@@ -52,11 +65,44 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
         if (FAILED(ISpVoice_Speak(voice, text, SPF_ASYNC | SPF_IS_NOT_XML, &stream)))
             return FALSE;
         InterlockedExchange(&progress->pass, n);
-        BOOL paused = FALSE;
+        BOOL paused = FALSE, devicePaused = FALSE;
         for (;;) {
             if (WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT) {
-                ISpVoice_Speak(voice, NULL, SPF_PURGEBEFORESPEAK | SPF_ASYNC, NULL);
+                halt(voice, audio, devicePaused);
                 return FALSE;
+            }
+            BOOL requested = InterlockedCompareExchange(&progress->paused, 0, 0);
+            if (requested != paused) {
+                HRESULT hr = S_OK;
+                if (requested) {
+                    devicePaused = running(audio) &&
+                                   ISpAudio_SetState(audio, SPAS_PAUSE, 0) == S_OK;
+                    if (!devicePaused)
+                        hr = ISpVoice_Pause(voice);
+                } else if (devicePaused) {
+                    hr = ISpAudio_SetState(audio, SPAS_RUN, 0);
+                    if (hr == S_OK) devicePaused = FALSE;
+                } else {
+                    hr = ISpVoice_Resume(voice);
+                }
+                if (FAILED(hr)) {
+                    halt(voice, audio, devicePaused);
+                    return FALSE;
+                }
+                paused = requested;
+                if (!paused) InterlockedExchange(&progress->pauseApplied, FALSE);
+            }
+            if (paused) {
+                // A fallback voice may finish speaking up to its pause boundary.
+                // Never drain future word events once output has stopped.
+                if (!devicePaused && !InterlockedCompareExchange(&progress->pauseApplied, 0, 0)
+                    && running(audio)) {
+                    if (tracked) poll_words(voice, stream, length, progress);
+                } else {
+                    InterlockedExchange(&progress->pauseApplied, TRUE);
+                }
+                WaitForSingleObject(cancel, 10);
+                continue;
             }
             int target = config->rate + InterlockedCompareExchange(&progress->rateDelta, 0, 0);
             if (target != rate) {
@@ -64,22 +110,9 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
                 InterlockedExchange(&progress->deferred, FAILED(changed));
                 rate = target;
             }
-            BOOL requested = InterlockedCompareExchange(&progress->paused, 0, 0);
-            if (requested != paused) {
-                HRESULT hr = requested ? ISpVoice_Pause(voice) : ISpVoice_Resume(voice);
-                if (FAILED(hr))
-                    return FALSE;
-                paused = requested;
-            }
-            if (paused) {
-                WaitForSingleObject(cancel, 35);
-                continue;
-            }
-            // SAPI can queue the next boundary while completing a pause.
-            // Leave it queued until the voice is running again.
             if (tracked)
                 poll_words(voice, stream, length, progress);
-            HRESULT hr = ISpVoice_WaitUntilDone(voice, 15);
+            HRESULT hr = ISpVoice_WaitUntilDone(voice, 5);
             if (FAILED(hr))
                 return FALSE;
             if (hr != S_FALSE)
@@ -135,8 +168,15 @@ static LPCWSTR sapi_run(const Speech *config, LPCWSTR text, HANDLE cancel, Voice
     // Pause follows the voice's alert boundary. Keep the engine default if
     // word events are unsupported, so playback remains available.
     ISpVoice_SetAlertBoundary(voice, SPEI_WORD_BOUNDARY);
-    if (!play(voice, config, text, cancel, progress))
-        goto done;
+    ISpStreamFormat *output = NULL;
+    ISpAudio *audio = NULL;
+    if (ISpVoice_GetOutputStream(voice, &output) == S_OK && output) {
+        ISpStreamFormat_QueryInterface(output, &IID_ISpAudio, (void **)&audio);
+        ISpStreamFormat_Release(output);
+    }
+    BOOL ok = play(voice, audio, config, text, cancel, progress);
+    if (audio) ISpAudio_Release(audio);
+    if (!ok) goto done;
     error = NULL;
 done:
     if (voice)

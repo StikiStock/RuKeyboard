@@ -124,6 +124,9 @@ int main(void) {
     popup_player(NULL, PLAYER_PAUSED, 1, 3);
     press_button(&player, REPLAY);
     press_button(&player, STOP);
+    popup_player(NULL, PLAYER_STOPPING, 0, 0);
+    UpdateWindow(player.h);
+    assert(IsRectEmpty(&player.button[REPLAY]));
     popup_player(NULL, PLAYER_STOPPED, 0, 0);
     press_button(&player, REPLAY);
     assert(pauses == 2 && stops == 1 && replays == 1);

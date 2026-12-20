@@ -126,7 +126,7 @@ static BOOL play_wave(const Speech *config, HANDLE cancel, SpeechProgress *progr
         InterlockedExchange(&progress->pass, pass);
         BOOL paused = FALSE;
         for (;;) {
-            DWORD result = WaitForMultipleObjects(2, events, FALSE, 35);
+            DWORD result = WaitForMultipleObjects(2, events, FALSE, 10);
             if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
                 goto reset;
             int target = InterlockedCompareExchange(&progress->rateDelta, 0, 0);
@@ -142,6 +142,7 @@ static BOOL play_wave(const Speech *config, HANDLE cancel, SpeechProgress *progr
                 if (requested ? waveOutPause(device) : waveOutRestart(device))
                     goto reset;
                 paused = requested;
+                InterlockedExchange(&progress->pauseApplied, paused);
             }
             if (!paused && (audio->dwFlags & WHDR_DONE))
                 break;

@@ -443,12 +443,12 @@ static void paint_passage(Paint *a) {
 }
 static void paint_player(Paint *a) {
     Card *c = a->c;
-    static LPCWSTR states[] = {L"Starting…", L"Speaking", L"Waiting", L"Paused",
-                               L"Stopped", L"Finished", L"Unavailable"};
+    static LPCWSTR states[] = {L"Starting…", L"Speaking", L"Waiting", L"Pausing…", L"Paused",
+                               L"Stopping…", L"Stopped", L"Finished", L"Unavailable"};
     BOOL active = c->state <= PLAYER_PAUSED;
     WCHAR status[64], rate[32];
     int w = reading.width;
-    if (reading.deferred && active)
+    if (reading.deferred && c->state == PLAYER_SPEAKING)
         lstrcpyW(status, L"Speed on replay");
     else if (c->total > 1 && c->pass > 0)
         wsprintfW(status, L"%s  ·  %d / %d", states[c->state], c->pass, c->total);
@@ -457,9 +457,11 @@ static void paint_player(Paint *a) {
     line(a, 14, 6, 116, 22, 2, L"RuSpeak", 0);
     line(a, 14, 28, 122, 21, 0, status, 0);
     line(a, w-240, 10, 58, 36, 0, c->pin ? L"Unpin" : L"Pin", PIN);
-    block(a->dc, (RECT){px_read(w-178),px_read(10),px_read(w-102),px_read(46)}, a->p->selected);
-    line(a, w-178, 10, 76, 36, 0, c->state == PLAYER_FAILED ? L"Retry" :
-         !active ? L"Replay" : c->state == PLAYER_PAUSED ? L"Resume" : L"Pause", REPLAY);
+    if (c->state != PLAYER_STOPPING) {
+        block(a->dc, (RECT){px_read(w-178),px_read(10),px_read(w-102),px_read(46)}, a->p->selected);
+        line(a, w-178, 10, 76, 36, 0, c->state == PLAYER_FAILED ? L"Retry" :
+             !active ? L"Replay" : (c->state == PLAYER_PAUSED || c->state == PLAYER_PAUSING) ? L"Resume" : L"Pause", REPLAY);
+    }
     if (active) line(a, w-100, 10, 54, 36, 0, L"Stop", STOP);
     line(a, w-43, 10, 34, 36, 2, L"×", CLOSE);
     wsprintfW(rate, L"Speed %s%d", reading.rate > 0 ? L"+" : L"", reading.rate);

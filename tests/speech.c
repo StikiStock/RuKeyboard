@@ -84,6 +84,30 @@ static HRESULT WINAPI wait_voice(ISpVoice *v, ULONG ms) {
         assert(progress.word == MAKELONG(3, 2));
     return S_OK;
 }
+static SPAUDIOSTATE state;
+static BOOL stopOnPause;
+static HRESULT WINAPI status_audio(ISpAudio *a, SPAUDIOSTATUS *status) {
+    status->State = state;
+    return S_OK;
+}
+static HRESULT WINAPI set_audio(ISpAudio *a, SPAUDIOSTATE next, ULONGLONG reserved) {
+    assert(!reserved);
+    if (next == SPAS_PAUSE) {
+        assert(state == SPAS_RUN && progress.word == MAKELONG(0, 2));
+        ++pauses;
+        if (stopOnPause)
+            SetEvent(cancel);
+        else
+            progress.paused = FALSE;
+    } else if (next == SPAS_RUN) {
+        assert(state == SPAS_PAUSE && progress.pauseApplied && boundary == 4);
+        ++resumes;
+    } else {
+        assert(next == SPAS_STOP);
+    }
+    state = next;
+    return S_OK;
+}
 int main(void) {
     ISpVoiceVtbl methods = {
         .SetRate = rate_voice, .SetInterest = track, .GetEvents = events,
@@ -92,17 +116,35 @@ int main(void) {
     Speech config = {.repeats = 2, .pause = 100};
     cancel = CreateEventW(NULL, TRUE, FALSE, NULL);
     assert(cancel);
-    assert(play(&voice, &config, L"да да", cancel, &progress));
+    assert(play(&voice, NULL, &config, L"да да", cancel, &progress));
     assert(applied == 2);
     assert(calls == 2 && pauses == 1 && resumes == 1 && held == 2 && delay == 100 && !purges);
     calls = 0;
     progress.rateDelta = 3;
-    assert(play(&voice, &config, L"Привет", cancel, &progress));
+    assert(play(&voice, NULL, &config, L"Привет", cancel, &progress));
     assert(progress.deferred && applied == 2);
     calls = 0;
     stopDuringSpeech = TRUE;
-    assert(!play(&voice, &config, L"Привет", cancel, &progress));
+    assert(!play(&voice, NULL, &config, L"Привет", cancel, &progress));
     assert(calls == 1 && purges == 1);
+    ISpAudioVtbl audioMethods = {.GetStatus = status_audio, .SetState = set_audio};
+    ISpAudio audio = {&audioMethods};
+    config.repeats = 1;
+    for (int i = 0; i < 3; i++) {
+        ResetEvent(cancel);
+        calls = pauses = resumes = purges = 0;
+        ZeroMemory(&progress, sizeof(progress));
+        state = SPAS_RUN;
+        stopDuringSpeech = i == 1;
+        stopOnPause = i == 2;
+        BOOL ok = play(&voice, &audio, &config, L"да да", cancel, &progress);
+        if (!i) {
+            assert(ok && state == SPAS_RUN && pauses == 1 && resumes == 1);
+            assert(!progress.pauseApplied && progress.word == MAKELONG(3, 2));
+        } else {
+            assert(!ok && state == SPAS_STOP && purges == 1 && !resumes);
+        }
+    }
     CloseHandle(cancel);
     puts("Simulated speech controls passed.");
     return 0;

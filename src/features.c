@@ -223,16 +223,16 @@ static void update_player(Job *j) {
         return;
     int pass = InterlockedCompareExchange(&j->progress.pass, 0, 0);
     BOOL paused = InterlockedCompareExchange(&j->progress.paused, 0, 0);
-    PlayerState state = paused     ? PLAYER_PAUSED
+    BOOL applied = InterlockedCompareExchange(&j->progress.pauseApplied, 0, 0);
+    PlayerState state = paused     ? (applied ? PLAYER_PAUSED : PLAYER_PAUSING)
                         : pass < 0 ? PLAYER_WAITING
                         : pass     ? PLAYER_SPEAKING
                                    : PLAYER_STARTING;
     popup_player(NULL, state, abs(pass), j->prefs.speech.repeats);
     DWORD range = InterlockedCompareExchange(&j->progress.word, 0, 0);
     popup_deferred(InterlockedCompareExchange(&j->progress.deferred, 0, 0));
-    // Freeze the last visible word immediately, even before SAPI acknowledges Pause.
-    if (!paused)
-        popup_word(j->selection.text, LOWORD(range), HIWORD(range));
+    // The worker owns the final word, including any progress during Pausing.
+    popup_word(j->selection.text, LOWORD(range), HIWORD(range));
 }
 static void play_pending(void) {
     if (speaker || !pendingSeek.text[0])
@@ -279,13 +279,15 @@ void playback_pause(void) {
 }
 void playback_stop(void) {
     cancel_seek();
+    // Never resume an auto-paused voice just before cancelling it.
+    pausedForLookup = FALSE;
     playback_leave();
     if (reader && reader->task == READ)
         cancel(reader);
     if (speaker && speaker->task != LIST) {
         cancel(speaker);
         if (controller && speaker->task == PLAY)
-            popup_player(NULL, PLAYER_STOPPED, 0, 0);
+            popup_player(NULL, PLAYER_STOPPING, 0, 0);
     }
 }
 void pronounce(LPCWSTR text) {
@@ -358,8 +360,10 @@ static void complete(Job **slot, HWND dialog) {
     }
     *slot = NULL;
     Selection *s = &j->selection;
-    if (slot == &speaker && controller && j->task == PLAY && !j->discarded)
-        popup_player(NULL, j->error ? PLAYER_FAILED : PLAYER_FINISHED, 0, 0);
+    if (slot == &speaker && controller && j->task == PLAY && !pendingSeek.text[0]) {
+        PlayerState state = j->discarded ? PLAYER_STOPPED : j->error ? PLAYER_FAILED : PLAYER_FINISHED;
+        popup_player(NULL, state, 0, 0);
+    }
     if (!j->discarded && j->inlineLookup) {
         if (controller && !j->error && j->data) {
             if (speaker && speaker->task == PLAY && !speaker->discarded &&
