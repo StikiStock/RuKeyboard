@@ -116,6 +116,7 @@ static BOOL play_wave(const Speech *config, HANDLE cancel, SpeechProgress *progr
         goto done;
     if (waveOutPrepareHeader(device, audio, sizeof(*audio)))
         goto close;
+    int delta = 0;
     for (int pass = 1; pass <= config->repeats; pass++) {
         if (!speech_wait(config, cancel, progress, pass))
             goto reset;
@@ -128,6 +129,13 @@ static BOOL play_wave(const Speech *config, HANDLE cancel, SpeechProgress *progr
             DWORD result = WaitForMultipleObjects(2, events, FALSE, 35);
             if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
                 goto reset;
+            int target = InterlockedCompareExchange(&progress->rateDelta, 0, 0);
+            if (target != delta) {
+                // Some drivers only support a new sample rate on the next replay.
+                int base = 100 + 4 * config->rate;
+                waveOutSetPlaybackRate(device, MulDiv(65536, base + 4 * target, base));
+                delta = target;
+            }
             BOOL requested = InterlockedCompareExchange(&progress->paused, 0, 0);
             if (requested != paused) {
                 if (requested ? waveOutPause(device) : waveOutRestart(device))

@@ -29,6 +29,14 @@ static DWORD fake_wait(HANDLE cancel, DWORD ms) {
 #undef WaitForSingleObject
 
 static HANDLE cancel;
+static int applied;
+static HRESULT WINAPI rate_voice(ISpVoice *v, long rate) {
+    applied = rate;
+    return S_OK;
+}
+static HRESULT WINAPI no_events(ISpVoice *v, ULONGLONG interest, ULONGLONG queued) {
+    return E_NOTIMPL;
+}
 static HRESULT WINAPI speak(ISpVoice *v, LPCWSTR text, DWORD flags, ULONG *stream) {
     if (!text) {
         assert(flags & SPF_PURGEBEFORESPEAK);
@@ -41,6 +49,7 @@ static HRESULT WINAPI speak(ISpVoice *v, LPCWSTR text, DWORD flags, ULONG *strea
 }
 static HRESULT WINAPI pause_voice(ISpVoice *v) {
     pauses++;
+    progress.rateDelta = 2;
     progress.paused = FALSE;
     return S_OK;
 }
@@ -62,12 +71,14 @@ static HRESULT WINAPI wait_voice(ISpVoice *v, ULONG ms) {
 }
 int main(void) {
     ISpVoiceVtbl methods = {
+        .SetRate = rate_voice, .SetInterest = no_events,
         .Speak = speak, .Pause = pause_voice, .Resume = resume_voice, .WaitUntilDone = wait_voice};
     ISpVoice voice = {&methods};
     Speech config = {.repeats = 2, .pause = 100};
     cancel = CreateEventW(NULL, TRUE, FALSE, NULL);
     assert(cancel);
     assert(play(&voice, &config, L"Привет", cancel, &progress));
+    assert(applied == 2);
     assert(calls == 2 && pauses == 1 && resumes == 1 && held == 2 && delay == 100 && !purges);
     calls = 0;
     stopDuringSpeech = TRUE;

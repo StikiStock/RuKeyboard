@@ -376,7 +376,7 @@ static void showTab(HWND h, int current) {
                                   {213, 212, 238, 222, 223, 224, 233, 225, 234, 235},
                                   {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237},
                                   {300,301,302,303,304,305,306,307,308,309,310,311,312},
-                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335}};
+                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
@@ -914,7 +914,9 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
     }
     // US slash and backslash positions are free in all three arrangements.
     WCHAR symbol = 0;
-    if (scan == 0x35)
+    if (scan == 0x07 && (hardwareShift || shift || routes[scan] == TRANSLATED))
+        symbol = L'?';
+    else if (scan == 0x35)
         symbol = (hardwareShift || shift) ? L',' : L'.';
     else if (scan == 0x2b && (!hardwareShift || routes[scan] == TRANSLATED))
         symbol = 0x0301;
@@ -1218,6 +1220,7 @@ static BOOL sendKey(WORD vk, WORD unicode, BOOL withShift) {
 // All printable characters go through Unicode packets, independent of input language.
 static void chooseTheme(int selection) {
     theme = selection;
+    updateTips(mainWin);
     popup_refresh();
     if (dialog)
         SendDlgItemMessageW(dialog, 206, CB_SETCURSEL, theme, 0);
@@ -1370,6 +1373,8 @@ static void layout(int w, int h) {
             x += 4 * unit;
         }
         add(x, y, unit, bottom, LETTER, punctuation[i]);
+        if (*punctuation[i] == L'?')
+            keys[count - 1].scan = 0x07;
         x += unit;
     }
     add(x, y, end - x, bottom, STRESS, unit < 43 ? L"Ударение" : L"а́  Ударение");
@@ -1589,12 +1594,15 @@ static void arrangeHeader(HWND h) {
     int left = pad + header - 10 + header / 5;
     RECT *mode = &keys[4].box;
     int width = mode->right - mode->left;
-    int right = keys[0].box.left;
-    int space = max(0, right - width - left - 9);
     prepareFonts(min(unit, row));
     HDC dc = GetDC(h);
     HFONT old = SelectObject(dc, bar);
     SIZE size = {0};
+    LPCWSTR name = theme == SYSTEM_THEME ? L"Windows" : palette()->name;
+    GetTextExtentPoint32W(dc, name, lstrlenW(name), &size);
+    // Match the gear's side insets, with a small fixed icon-to-label gap.
+    int right = keys[0].box.left = keys[0].box.right - header - 4 - size.cx;
+    int space = max(0, right - width - left - 9);
     lstrcpyW(shortcutLabel, L"No shortcut");
     for (int pass = 0; pass < 2; pass++) {
         if (registered)
@@ -1640,7 +1648,7 @@ static void updateTips(HWND h) {
     lstrcatW(modeTip, physicalHook
         ? L"Return to normal typing."
         : L"Type Russian with your physical keyboard.\r\n"
-          L"US positions: / period, Shift+/ comma, backslash stress.");
+          L"US positions: / period, Shift+/ comma, Shift+6 ?, backslash stress.");
     for (int i = 0; i < count; i++) {
         LPWSTR text = NULL;
         switch (keys[i].action) {
@@ -1766,9 +1774,8 @@ static void paint(HWND h) {
                 SIZE text = {0};
                 GetTextExtentPoint32W(dc, name, lstrlenW(name), &text);
                 SelectObject(dc, old);
-                // Center the pair with half the former gap, preserving the full hit area.
                 int spare = r.right - r.left - symbolSize() - text.cx;
-                int gap = max(0, (spare - 4 + 2) / 4);
+                int gap = 4;
                 symbol.left = r.left + max(0, (spare - gap) / 2);
                 symbol.right = symbol.left + symbolSize();
                 r.left = symbol.right + gap;

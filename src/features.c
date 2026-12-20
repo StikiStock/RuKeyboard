@@ -12,7 +12,7 @@ typedef struct {
     WCHAR file[MAX_PATH];
     Display display;
     Speech speech;
-    BOOL controller;
+    BOOL controller, fullText;
 } Preferences;
 static Preferences active, draft;
 static Engine editing, approved;
@@ -26,7 +26,7 @@ static Preferences defaults(void) {
     Preferences p = {.key = {HOT('D'), HOT('S')},
                      .display = {TRUE, TRUE, TRUE, FALSE, FALSE, TRUE, TRUE},
                      .speech = {.engine = {.hz = 22050}, .volume = 80, .pause = 1500, .repeats = 1},
-                     .controller = TRUE};
+                     .controller = TRUE, .fullText = TRUE};
     wcscpy(p.file, defaultPath);
     return p;
 }
@@ -96,6 +96,7 @@ void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     s->volume = read_value(1, L"Volume", 80, 0, 100);
     s->repeats = read_value(1, L"RepeatCount", 1, 1, 20);
     s->pause = read_value(1, L"PauseMs", 1500, 0, 60000);
+    active.fullText = read_value(1, L"FullText", 1, 0, 1);
     active.controller = read_value(1, L"ShowController", 1, 0, 1);
 }
 
@@ -116,6 +117,12 @@ typedef struct {
 // block Stop, keyboard input, or cause a new worker on every key press.
 static Job *reader, *speaker;
 static BOOL controller;
+static int playbackRate;
+void playback_speed(int rate) {
+    playbackRate = rate;
+    if (speaker && speaker->task == PLAY && !speaker->discarded)
+        InterlockedExchange(&speaker->progress.rateDelta, rate - speaker->prefs.speech.rate);
+}
 void playback_closed(void) {
     controller = FALSE;
 }
@@ -234,7 +241,10 @@ void pronounce(LPCWSTR text) {
         playback_stop();
         return;
     }
-    start(PLAY, text, active);
+    Preferences prefs = active;
+    if (controller)
+        prefs.speech.rate = playbackRate;
+    start(PLAY, text, prefs);
     if (speaker && controller)
         popup_player(text, PLAYER_STARTING, 0, active.speech.repeats);
 }
@@ -280,6 +290,9 @@ static void read_aloud(LPCWSTR text) {
         return;
     }
     controller = active.controller;
+    playbackRate = active.speech.rate;
+    if (controller)
+        popup_options(active.fullText, playbackRate);
     pronounce(text);
 }
 static void enter_text(enum Task requested);
@@ -375,6 +388,7 @@ void features_dialog(HWND h, BOOL reset) {
     SetDlgItemInt(h, 327, p.speech.repeats, FALSE);
     SetDlgItemInt(h, 328, p.speech.pause, FALSE);
     CheckDlgButton(h, 329, p.controller);
+    CheckDlgButton(h, 336, p.fullText);
 }
 static BOOL read_dialog(HWND h) {
     draft = active;
@@ -401,6 +415,7 @@ static BOOL read_dialog(HWND h) {
     if (ok && s->repeats >= 1 && s->repeats <= 20) {
         s->pause = GetDlgItemInt(h, 328, &ok, FALSE);
         if (ok && s->pause >= 0 && s->pause <= 60000) {
+            draft.fullText = IsDlgButtonChecked(h, 336);
             draft.controller = IsDlgButtonChecked(h, 329);
             return TRUE;
         }
@@ -577,7 +592,8 @@ BOOL features_stage(LPCWSTR path) {
            put(path, 1, L"SampleRate", s.engine.hz) && put(path, 1, L"External", s.engine.enabled) &&
            put(path, 1, L"Rate", s.rate) && put(path, 1, L"Volume", s.volume) &&
            put(path, 1, L"RepeatCount", s.repeats) && put(path, 1, L"PauseMs", s.pause) &&
-           put(path, 1, L"ShowController", draft.controller);
+           put(path, 1, L"ShowController", draft.controller) &&
+           put(path, 1, L"FullText", draft.fullText);
 }
 
 void features_commit(void) {

@@ -48,7 +48,16 @@ int main(void) {
             assert(translatePhysical(0, 0, (LPARAM)&punctuation));
         }
     }
+    KBDLLHOOKSTRUCT six = {.vkCode = '6', .scanCode = 0x07};
+    hardwareShift = TRUE;
+    assert(translatePhysical(0, 0, (LPARAM)&six) && emitted == '?');
+    six.flags = LLKHF_UP;
+    assert(translatePhysical(0, 0, (LPARAM)&six));
     hardwareShift = hardwareCaps = FALSE;
+    six.flags = 0;
+    assert(!translatePhysical(0, 0, (LPARAM)&six));
+    six.flags = LLKHF_UP;
+    assert(!translatePhysical(0, 0, (LPARAM)&six));
     mapping.selected = STANDARD;
     punctuation = (KBDLLHOOKSTRUCT){.vkCode = VK_OEM_5, .scanCode = 0x2b};
     calls = 0;

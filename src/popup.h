@@ -27,6 +27,8 @@ typedef enum {
     PLAYER_FAILED
 } PlayerState;
 void playback_pause(void);
+void playback_speed(int rate);
+void popup_options(BOOL fullText, int rate);
 void popup_settings(BOOL enabled, Display settings);
 void popup_player(LPCWSTR text, PlayerState state, int pass, int total);
 

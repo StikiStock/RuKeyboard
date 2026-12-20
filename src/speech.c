@@ -42,6 +42,7 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
                  SpeechProgress *progress) {
     const ULONGLONG words = SPFEI(SPEI_WORD_BOUNDARY);
     BOOL tracked = SUCCEEDED(ISpVoice_SetInterest(voice, words, words));
+    int rate = config->rate;
     size_t length = wcslen(text);
     for (int n = 1; n <= config->repeats; n++) {
         ULONG stream = 0;
@@ -56,6 +57,12 @@ static BOOL play(ISpVoice *voice, const Speech *config, LPCWSTR text, HANDLE can
             if (WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT) {
                 ISpVoice_Speak(voice, NULL, SPF_PURGEBEFORESPEAK | SPF_ASYNC, NULL);
                 return FALSE;
+            }
+            int target = config->rate + InterlockedCompareExchange(&progress->rateDelta, 0, 0);
+            if (target != rate) {
+                if (FAILED(ISpVoice_SetRate(voice, target)))
+                    return FALSE;
+                rate = target;
             }
             if (tracked)
                 poll_words(voice, stream, length, progress);

@@ -76,7 +76,7 @@ Use **Pin** to keep a card beside the next lookup. Choose **Example** when avail
 
 ## RuSpeak
 
-Select **Я гуля́ю с друзья́ми.** (*I’m walking with friends.*) and press **Ctrl+Alt+S**. Follow the current word in the playback bar. Voices that don’t supply word timing show a text preview instead.
+Select **Я гуля́ю с друзья́ми.** (*I’m walking with friends.*) and press **Ctrl+Alt+S**. The bar shows the full selection and follows each word when the voice supplies timing. For a compact bar, turn off **Show full text and highlight the current word** in **Settings → Speech**.
 
 <p align="center">
   <img src="docs/images/speak-slate.png" width="380" alt="RuSpeak displays друзьями during the first of three plays, with Pause and Stop controls.">
@@ -84,7 +84,7 @@ Select **Я гуля́ю с друзья́ми.** (*I’m walking with friends.*
 
 For listening practice, open **Settings → Speech**, choose an installed Russian Windows SAPI voice and click **Test**. Set **Plays** to `3` and **Pause (ms)** to `2000`, then save. Listen once, repeat during the gap, and check yourself on the last pass.
 
-Use **Pause** and **Resume** to follow at your own pace, or press **Ctrl+Alt+S** again to stop. **Replay** starts the selection again. Close the bar with **×** to clear the replay text. The voice chooses its own stress and may pronounce both readings of **замок** alike.
+Use **Pause** and **Resume** to follow at your own pace, or press **Ctrl+Alt+S** again to stop. **Replay** starts the selection again. Use **Slower** and **Faster** to change the speed for this selection and its replays. Some external audio drivers apply changes on replay. Click outside the bar or press **×** to stop and clear the text. The voice chooses its own stress and may pronounce both readings of **замок** alike.
 
 ## Themes and handwriting
 
@@ -124,7 +124,7 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 <details>
 <summary><strong>Typing, moving the keyboard and changing shortcuts</strong></summary>
 
-- In RU Bind, <kbd>/</kbd> types a period and <kbd>Shift</kbd> + <kbd>/</kbd> types a comma. Bindings use US key positions.
+- In RU Bind, <kbd>/</kbd> types a period and <kbd>Shift</kbd> + <kbd>/</kbd> types a comma. Press <kbd>Shift</kbd> + <kbd>6</kbd> for **?**. Bindings use US key positions.
 - On screen, click **Shift** for one capital or **Caps** for several. Hold **Backspace** to repeat. Move off the key to stop.
 - Drag the header to move the keyboard, or an edge to resize it. Right-click the header to lock its position or size.
 - Change the RU Bind shortcut in **Settings → Keyboard** and the show/hide shortcut in **Settings → General**. RuHover and RuSpeak have their own shortcuts under **Dictionary** and **Speech**.

@@ -95,7 +95,8 @@ Keys outside the three rows keep their normal function.
         я ч с м и т ь б ю
         з х ц ж б н м ь ю
 
-In Bind mode, use / for a period and Shift+/ for a comma. Press backslash
+In Bind mode, use / for a period, Shift+/ for a comma and Shift+6 for a
+question mark. Press backslash
 after a vowel for a combining stress mark. Holding backslash adds only one
 mark. These bindings use US key positions on all three layouts.
 
@@ -130,6 +131,9 @@ tray menu after enabling a learning tool.
 - Settings > Speech > Refresh. Choose an installed Russian SAPI voice and
   press Test. Enable RuSpeak and save. Ctrl+Alt+S reads a selection. Press
   again to stop. Adjust speed, volume, repetition and pauses in Speech.
+  Slower and Faster adjust this selection and its replays. External audio
+  may need a replay. Click outside the bar to stop and clear the text.
+  Turn off full text in Speech for a compact bar.
   Pause requests a word boundary with Windows SAPI. Timing varies by voice.
 - Advanced speech is optional. Only allow trusted external programs. They
   receive the text and may send it online. The playback controller retains

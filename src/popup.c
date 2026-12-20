@@ -1,12 +1,13 @@
 #define STRSAFE_NO_DEPRECATE
 #include "popup.h"
 #include "selection.h"
+#include "speech_text.h"
 #include "russian.h"
 #include "phonetics.h"
 #include <windowsx.h>
 #include <strsafe.h>
 
-enum { CLOSE = 1, PIN, COPY, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, STOP };
+enum { CLOSE = 1, PIN, COPY, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, STOP };
 typedef struct Card {
     struct Card *next;
     HWND h;
@@ -26,6 +27,31 @@ typedef struct Card {
     WCHAR text[512];
 } Card;
 static Card *lookups, player, notice;
+static struct {
+    BOOL full;
+    int rate;
+    HWND edit;
+    HFONT font;
+    HHOOK mouse;
+    UINT positions[TEXT_LIMIT + 1], offset, length;
+} reading;
+
+void popup_options(BOOL fullText, int rate) {
+    reading.full = fullText;
+    reading.rate = rate;
+}
+
+// The bar never takes focus, so activation changes cannot detect outside clicks.
+static LRESULT CALLBACK outside_click(int code, WPARAM msg, LPARAM data) {
+    if (code == HC_ACTION && (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN ||
+                              msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN)) {
+        RECT bounds;
+        if (GetWindowRect(player.h, &bounds) &&
+            !PtInRect(&bounds, ((MSLLHOOKSTRUCT *)data)->pt))
+            PostMessageW(player.h, WM_CLOSE, 0, 0);
+    }
+    return CallNextHookEx(NULL, code, msg, data);
+}
 static WCHAR replay[TEXT_LIMIT + 1];
 static LRESULT CALLBACK card_proc(HWND, UINT, WPARAM, LPARAM);
 static int scale(Card *c, int x) {
@@ -82,7 +108,7 @@ static int toolbar(Card *c) {
 }
 static int card_height(Card *c, BOOL reserve) {
     if (c == &player)
-        return 92;
+        return reading.full ? 232 : 128;
     if (c == &notice)
         return 148;
     int extra =
@@ -146,6 +172,15 @@ static void position(Card *c) {
     c->placed = TRUE;
     c->anchor = (POINT){x, y};
     SetWindowPos(c->h, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (c == &player && reading.edit) {
+        HFONT old = reading.font;
+        reading.font = make_font(c, 2);
+        SendMessageW(reading.edit, WM_SETFONT, (WPARAM)reading.font, FALSE);
+        if (old)
+            DeleteObject(old);
+        MoveWindow(reading.edit, scale(c, 14), scale(c, 99), width - scale(c, 28),
+                   height - scale(c, 111), TRUE);
+    }
     c->positioning = FALSE;
     InvalidateRect(c->h, NULL, FALSE);
 }
@@ -158,7 +193,7 @@ static void show(Card *c) {
         wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
         RegisterClassW(&wc);
         c->h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-                               wc.lpszClassName, L"RuKeyboard", WS_POPUP, c->anchor.x, c->anchor.y,
+                               wc.lpszClassName, L"RuKeyboard", WS_POPUP | WS_CLIPCHILDREN, c->anchor.x, c->anchor.y,
                                1, 1, NULL, NULL, wc.hInstance, c);
         if (!c->h)
             return;
@@ -184,8 +219,15 @@ static void close_card(Card *c) {
         if (*link)
             *link = c->next;
     }
+    if (c == &player && reading.mouse)
+        UnhookWindowsHookEx(reading.mouse);
     if (c->h)
         DestroyWindow(c->h);
+    if (c == &player) {
+        if (reading.font)
+            DeleteObject(reading.font);
+        SecureZeroMemory(&reading, sizeof(reading));
+    }
     if (dynamic) {
         SecureZeroMemory(c->data, sizeof(Results));
         free(c->data);
@@ -273,6 +315,11 @@ void popup_player(LPCWSTR text, PlayerState state, int pass, int total) {
         return;
     if (text || state > PLAYER_PAUSED || state == PLAYER_WAITING)
         SecureZeroMemory(player.text, sizeof(player.text));
+    if (text || state > PLAYER_PAUSED || state == PLAYER_WAITING) {
+        reading.offset = reading.length = 0;
+        if (reading.edit)
+            SendMessageW(reading.edit, EM_SETSEL, -1, 0);
+    }
     player.state = state;
     player.pass = pass;
     player.total = total;
@@ -280,12 +327,39 @@ void popup_player(LPCWSTR text, PlayerState state, int pass, int total) {
         GetCursorPos(&player.anchor);
         player.above = player.anchor.y;
         show(&player);
-    } else
-        InvalidateRect(player.h, NULL, FALSE);
+        if (!player.h)
+            return;
+        reading.mouse = SetWindowsHookExW(WH_MOUSE_LL, outside_click, GetModuleHandleW(NULL), 0);
+    }
+    if (text && reading.full) {
+        if (!reading.edit) {
+            reading.edit = CreateWindowExW(WS_EX_NOACTIVATE, L"EDIT", L"",
+                WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_NOHIDESEL,
+                0, 0, 0, 0, player.h, NULL, GetModuleHandleW(NULL), NULL);
+            if (!reading.edit)
+                reading.full = FALSE;
+            position(&player);
+        }
+        WCHAR display[2 * TEXT_LIMIT + 1];
+        reading_text(replay, display, reading.positions);
+        SetWindowTextW(reading.edit, display);
+        SecureZeroMemory(display, sizeof(display));
+    }
+    InvalidateRect(player.h, NULL, FALSE);
 }
 void popup_word(LPCWSTR text, UINT offset, UINT length) {
     if (!player.h || player.state > PLAYER_PAUSED || offset > TEXT_LIMIT || length > TEXT_LIMIT - offset)
         return;
+    if (reading.edit) {
+        if (offset == reading.offset && length == reading.length)
+            return;
+        reading.offset = offset;
+        reading.length = length;
+        SendMessageW(reading.edit, EM_SETSEL, reading.positions[offset],
+                     reading.positions[offset + length]);
+        SendMessageW(reading.edit, EM_SCROLLCARET, 0, 0);
+        return;
+    }
     length = min(length, ARRAYSIZE(player.text) - 1);
     if (wcslen(player.text) == length && !wcsncmp(player.text, text + offset, length))
         return;
@@ -347,10 +421,17 @@ static void paint_player(Paint *a) {
     if (active)
         line(a, 236, 13, 58, 36, 0, L"Stop", STOP);
     line(a, 296, 13, 32, 36, 2, L"×", CLOSE);
+    WCHAR rate[24];
+    wsprintfW(rate, L"Speed  %s%d", reading.rate > 0 ? L"+" : L"", reading.rate);
+    line(a, 14, 56, 90, 32, 0, L"− Slower", reading.rate > -10 ? SLOWER : 0);
+    line(a, 131, 56, 88, 32, 0, rate, 0);
+    line(a, 230, 56, 90, 32, 0, L"Faster +", reading.rate < 10 ? FASTER : 0);
+    if (reading.full)
+        return;
     if (*c->text)
-        line(a, 14, 55, 306, 32, 1, c->text, 0);
+        line(a, 14, 90, 306, 32, 1, c->text, 0);
     else
-        line(a, 14, 55, 306, 32, 0, active ? replay : L"", 0);
+        line(a, 14, 90, 306, 32, 0, active ? replay : L"", 0);
 }
 static void paint(Card *c) {
     PAINTSTRUCT ps;
@@ -477,6 +558,11 @@ static void action(Card *c, int id) {
         }
         close_card(c);
         return;
+    case SLOWER:
+    case FASTER:
+        reading.rate += id == FASTER ? 1 : -1;
+        playback_speed(reading.rate);
+        break;
     case STOP:
         playback_stop();
         return;
@@ -520,7 +606,7 @@ static void action(Card *c, int id) {
 }
 static BOOL grip(Card *c, POINT p) {
     return (c->pin || c == &player) && p.y >= 0 && p.x >= 0 &&
-           p.y < scale(c, c == &player ? 62 : 34) && p.x < scale(c, c == &player ? 150 : 260);
+           p.y < scale(c, c == &player ? 54 : 34) && p.x < scale(c, c == &player ? 150 : 260);
 }
 static void move_card(Card *c) {
     POINT p;
@@ -552,6 +638,15 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (!c)
         return DefWindowProcW(h, msg, wp, lp);
     switch (msg) {
+    case WM_CTLCOLORSTATIC:
+        if (c == &player && (HWND)lp == reading.edit) {
+            HDC dc = (HDC)wp;
+            SetTextColor(dc, palette()->ink);
+            SetBkColor(dc, palette()->base);
+            SetDCBrushColor(dc, palette()->base);
+            return (LRESULT)GetStockObject(DC_BRUSH);
+        }
+        break;
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
     case WM_PAINT:

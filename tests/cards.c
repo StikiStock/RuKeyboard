@@ -6,7 +6,10 @@
 #include <stdio.h>
 #include "../src/popup.c"
 
-static int pauses, stops, replays;
+static int pauses, stops, replays, speed;
+void playback_speed(int rate) {
+    speed = rate;
+}
 const Palette *palette(void) {
     static const Palette colors = {L"White", 0xffffff, 0x645346, 0xded4cd,
                                    0xf9f3ee, 0xfeeabd, 0xa25615};
@@ -83,6 +86,23 @@ int main(void) {
     popup_player(NULL, PLAYER_STOPPED, 0, 0);
     press_button(&player, REPLAY);
     assert(pauses == 2 && stops == 1 && replays == 1);
+    popup_options(TRUE, 0);
+    popup_player(L"да́ да́", PLAYER_SPEAKING, 1, 1);
+    assert(reading.edit && GetWindowTextLengthW(reading.edit) == 7);
+    popup_word(L"да да", 0, 2);
+    assert(SendMessageW(reading.edit, EM_GETSEL, 0, 0) == MAKELONG(0, 3));
+    popup_word(L"да да", 3, 2);
+    assert(SendMessageW(reading.edit, EM_GETSEL, 0, 0) == MAKELONG(4, 7));
+    press_button(&player, FASTER);
+    assert(speed == 1);
+    press_button(&player, SLOWER);
+    assert(speed == 0);
+    MSLLHOOKSTRUCT outside = {.pt = {-10000, -10000}};
+    outside_click(HC_ACTION, WM_LBUTTONDOWN, (LPARAM)&outside);
+    MSG close;
+    assert(PeekMessageW(&close, player.h, WM_CLOSE, WM_CLOSE, PM_REMOVE));
+    DispatchMessageW(&close);
+    assert(!player.h && stops == 2 && !reading.mouse);
     popup_close();
     assert(!lookups && !player.h && !replay[0]);
     puts("Card and player checks passed.");

@@ -83,10 +83,11 @@ BEGIN
  EDITTEXT 327,80,121,40,15,ES_NUMBER
  LTEXT "Pause (ms)",334,151,124,65,11
  EDITTEXT 328,216,121,60,15,ES_NUMBER
- AUTOCHECKBOX "Show controls and retain text until closed",329,14,146,196,14
+ AUTOCHECKBOX "Show controls and retain text until closed",329,14,138,196,14
+ AUTOCHECKBOX "Show full text and highlight the current word",336,14,153,198,14
  PUSHBUTTON "Advanced...",335,214,145,62,17
  CONTROL "",231,"Static",SS_ETCHEDHORZ,10,171,270,1
- PUSHBUTTON "Reset defaults",232,10,179,73,15
+ PUSHBUTTON "Reset all to defaults",232,10,179,98,15
  DEFPUSHBUTTON "Save",IDOK,184,179,45,15
  PUSHBUTTON "Cancel",IDCANCEL,235,179,45,15
 END
