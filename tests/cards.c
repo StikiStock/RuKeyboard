@@ -4,6 +4,9 @@
 #endif
 #include <assert.h>
 #include <stdio.h>
+#include <windows.h>
+static int escapeDown;
+#define GetAsyncKeyState(key) ((key) == VK_ESCAPE && escapeDown ? 0x8000 : 0)
 #include "../src/popup.c"
 
 static int pauses, stops, replays, speed;
@@ -157,6 +160,14 @@ int main(void) {
     assert(PeekMessageW(&close, player.h, WM_CLOSE, WM_CLOSE, PM_REMOVE));
     DispatchMessageW(&close);
     assert(!player.h && stops == 2 && !reading.mouse);
+    popup_options(TRUE, 10);
+    popup_player(L"Один. Два.", PLAYER_SPEAKING, 1, 1);
+    press_button(&player, PIN);
+    UpdateWindow(player.h);
+    assert(IsRectEmpty(&player.button[FASTER]));
+    escapeDown = 1;
+    SendMessageW(player.h, WM_TIMER, 4, 0);
+    assert(!player.h && stops == 3 && !replay[0]);
     popup_close();
     assert(!lookups && !player.h && !replay[0]);
     puts("Card and player checks passed.");

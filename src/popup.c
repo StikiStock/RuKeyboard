@@ -396,7 +396,6 @@ static void paragraph(Paint *a, int y, int width, int height, int style, LPCWSTR
     DrawTextW(a->dc, text, -1, &r, DT_NOPREFIX | DT_WORDBREAK | DT_END_ELLIPSIS);
 }
 static void paint_passage(Paint *a) {
-    Card *c = a->c;
     int w = reading.width, h = reading.height;
     SelectObject(a->dc, reading.font);
     UINT first = reading.starts[reading.sentence], last = reading.starts[reading.sentence+1];
@@ -409,7 +408,7 @@ static void paint_passage(Paint *a) {
             BOOL sentence = reading.sentences > 1 && i >= first && i < last;
             UINT next = end;
             UINT boundaries[] = {first, last, reading.offset, reading.offset+reading.length};
-            for (int j = 0; j < ARRAYSIZE(boundaries); ++j)
+            for (size_t j = 0; j < ARRAYSIZE(boundaries); ++j)
                 if (boundaries[j] > i && boundaries[j] < next) next = boundaries[j];
             RECT r = {left, px_read(y), px_read(14)+reading.advance[next-1],
                       px_read(y+reading.lineHeight-2)};
@@ -603,6 +602,8 @@ static void action(Card *c, int id) {
         return;
     case SMALLER:
     case LARGER:
+        if ((id == LARGER && reading.size >= 30) || (id == SMALLER && reading.size <= 14))
+            return;
         reading.size += id == LARGER ? 2 : -2;
         position(c);
         break;
@@ -623,6 +624,8 @@ static void action(Card *c, int id) {
     case NORMAL:
     case SLOWER:
     case FASTER:
+        if ((id == FASTER && reading.rate >= 10) || (id == SLOWER && reading.rate <= -10))
+            return;
         reading.rate = id == NORMAL ? 0 : reading.rate + (id == FASTER ? 1 : -1);
         playback_speed(reading.rate);
         break;

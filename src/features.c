@@ -246,9 +246,8 @@ static void play_pending(void) {
 void playback_seek(LPCWSTR text, UINT begin, UINT end) {
     if (!controller || begin >= end || end > wcslen(text) || (speaker && speaker->task != PLAY))
         return;
+    cancel(speaker);
     playback_leave();
-    if (speaker)
-        cancel(speaker);
     cancel_seek();
     wmemcpy(pendingSeek.text, text + begin, end - begin);
     popup_player(NULL, PLAYER_STARTING, 0, 1);
@@ -266,7 +265,7 @@ BOOL playback_lookup(LPCWSTR word) {
 void playback_leave(void) {
     if (reader && reader->inlineLookup)
         cancel(reader);
-    if (pausedForLookup && speaker && speaker->task == PLAY)
+    if (pausedForLookup && speaker && !speaker->discarded && speaker->task == PLAY)
         InterlockedExchange(&speaker->progress.paused, 0);
     pausedForLookup = FALSE;
 }
@@ -401,6 +400,8 @@ void features_shutdown(void) {
     playback_closed();
     cancel(reader);
     cancel(speaker);
+    // Closing an inline card can still consult the active lookup and voice.
+    popup_close();
     for (int i = 0; i < 2; i++) {
         if (bound[i])
             UnregisterHotKey(mainWindow, bound[i]);
@@ -408,7 +409,7 @@ void features_shutdown(void) {
         if (j && WaitForSingleObject(j->thread, 150) == WAIT_OBJECT_0)
             release(j);
     }
-    popup_close();
+    reader = speaker = NULL;
 }
 static void slider(HWND h, int id, int lo, int hi, int value) {
     SendDlgItemMessageW(h, id, TBM_SETRANGE, TRUE, MAKELPARAM(lo, hi));
