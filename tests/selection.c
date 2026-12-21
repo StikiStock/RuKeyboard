@@ -22,6 +22,7 @@ typedef struct {
 } Node;
 static Node leaf, document, host;
 static int queried, parents, length;
+static IUIAutomationElement *emptyProvider;
 static IUIAutomationTextRange range;
 static IUIAutomationTextRangeArray ranges;
 static IUIAutomationTextPattern pattern;
@@ -54,11 +55,13 @@ static HRESULT WINAPI unavailable(IUIAutomation *a, VARIANT v, BOOL *value) {
 static HRESULT WINAPI get_pattern(IUIAutomationElement *e, PATTERNID id, REFIID iid, void **p) {
     assert(id == UIA_TextPatternId);
     queried++;
+    length = emptyProvider ? e != emptyProvider : length;
     *p = ((Node *)e)->text ? &pattern : NULL;
     return S_OK;
 }
 static HRESULT WINAPI get_parent(IUIAutomationTreeWalker *w, IUIAutomationElement *e,
                                  IUIAutomationElement **p) {
+    if (e == &host.element) { *p = NULL; return S_OK; }
     assert(e == &leaf.element || e == &document.element);
     parents++;
     *p = e == &leaf.element ? &document.element : &host.element;
@@ -119,7 +122,15 @@ static void check(CONTROLTYPEID type, int privacy, BOOL direct, int parentPrivac
     assert(queried == visits && parents == climbs);
     assert(leaf.refs == 0 && document.refs == 0);
 }
+static HRESULT WINAPI endpoints(IUIAutomationTextRange *r, enum TextPatternRangeEndpoint start,
+                                IUIAutomationTextRange *other, enum TextPatternRangeEndpoint end,
+                                int *distance) {
+    *distance = -1;
+    return S_OK;
+}
 int main(void) {
+    IUIAutomationTextRangeVtbl methods = {.CompareEndpoints = endpoints};
+    range.lpVtbl = &methods;
     IUIAutomationTreeWalkerVtbl w = {.GetParentElement = get_parent, .Release = release_walker};
     IUIAutomationTextPatternVtbl p = {.GetSelection = get_selection, .Release = release_pattern};
     IUIAutomationTextRangeArrayVtbl r = {
@@ -149,6 +160,24 @@ int main(void) {
     length = 1;
     assert(!pane_range(&client, &host.element, &s, &result) && result == &range);
     result = NULL;
+    // A provider exists but exposes no range. The page below it has one.
+    host.text = TRUE;
+    emptyProvider = &host.element;
+    assert(!focused_range(&client, &host.element, &s, &result) && result == &range);
+    result = NULL;
+    // Firefox can also focus a document with the selection on its text child.
+    leaf.text = TRUE;
+    emptyProvider = &document.element;
+    assert(!focused_range(&client, &document.element, &s, &result) && result == &range);
+    result = NULL;
+    leaf.password = 1;
+    assert(focused_range(&client, &document.element, &s, &result) == protected_field);
+    leaf.password = 0;
+    under_pointer = (HWND)2;
+    assert(focused_range(&client, &document.element, &s, &result) == no_range && !result);
+    under_pointer = foreground;
+    host.text = leaf.text = FALSE;
+    emptyProvider = NULL;
     queried = 0;
     leaf.password = 1;
     assert(pane_range(&client, &host.element, &s, &result) == protected_field);

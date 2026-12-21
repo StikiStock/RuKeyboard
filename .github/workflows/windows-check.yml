@@ -64,6 +64,13 @@ jobs:
           tests\speech.exe || exit /b 1
           zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests\cards.c src\russian.c src\phonetics.c -luser32 -lgdi32 -o tests\cards.exe || exit /b 1
           tests\cards.exe || exit /b 1
+      - name: Check selection providers and Firefox
+        shell: cmd
+        run: |
+          zig cc -Oz -DUNICODE -D_UNICODE tests/selection.c -lole32 -loleaut32 -luser32 -o selection.exe || exit /b 1
+          selection.exe || exit /b 1
+          zig cc -Oz -DUNICODE -D_UNICODE tests/firefox.c src/selection.c -lole32 -loleaut32 -luser32 -o firefox-check.exe || exit /b 1
+          pwsh -NoProfile -File tests/firefox.ps1 || exit /b 1
       - name: Check SAPI word events
         shell: cmd
         run: |
