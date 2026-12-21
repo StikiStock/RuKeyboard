@@ -2,10 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RuKeyboard · Bind mode for your QWERTY keyboard</title>
-<meta name="description" content="Keep Windows in English. Use Bind mode on your physical QWERTY keyboard to type Russian in Windows apps, offline.">
+<title>RuKeyboard · Type, read and hear Russian on Windows</title>
+<meta name="description" content="Type Russian on a QWERTY keyboard, hear it read aloud and look up words in Persian or English. Works offline on Windows 10 and 11.">
 <link rel="icon" href="images/logo-light.svg">
 <link rel="stylesheet" href="style.css">
+<style>#learning p{max-width:740px;margin-top:18px}#learning p[lang="fa"]{line-height:1.9}details a{text-decoration:underline}</style>
 <header>
   <a class="brand" href="./"><picture><source media="(prefers-color-scheme: dark)" srcset="images/logo.svg"><img src="images/logo-light.svg" alt="" width="34" height="34"></picture>RuKeyboard</a>
   <nav><a href="#practice">Bind mode</a><a href="#questions">FAQ</a><a href="https://github.com/StikiStock/RuKeyboard">GitHub</a></nav>
@@ -51,16 +52,19 @@
     <img src="images/handwriting.png" alt="Handwritten Cyrillic key labels in Dusk" loading="lazy">
   </article>
 </section>
-<section id="maintenance">
-  <h2>Under maintenance</h2>
-  <p><strong>RuSpeak</strong> (pronunciation) and <strong>RuHover</strong> (dictionary lookup) are experimental tools under maintenance. Neither is included in the stable RuKeyboard download.</p>
+<section id="learning">
+  <h2>Read and listen with <em>RuKeyboard 2.0</em></h2>
+  <p><strong>RuHover</strong> · Select <span lang="ru">замок</span> and press <kbd>Ctrl + Alt + D</kbd>. Compare <span lang="ru">за́мок</span> (castle) with <span lang="ru">замо́к</span> (lock). Click ☆ to save a reading, then open <strong>Words</strong> to review it.</p>
+  <p><strong>RuSpeak</strong> · Select a Russian passage and press <kbd>Ctrl + Alt + S</kbd> to hear it with word highlighting. The standard Windows ZIP includes two offline Tiny-Voca voices.</p>
+  <p>Enable both shortcuts in the welcome screen. Open <strong>Downloads</strong> to install the English or Persian dictionary. The Persian pack includes English meanings too. Persian coverage is partial.</p>
+  <p lang="fa" dir="rtl">برای استفاده از فرهنگ روسی به فارسی، بستهٔ فارسی را از بخش <bdi>Downloads</bdi> دریافت کنید. در تنظیمات فرهنگ لغت، «فارسی» را انتخاب کنید. برای نمایش معنی فقط به فارسی، تیک <bdi>English fallback</bdi> را بردارید.</p>
 </section>
 <section id="questions">
   <h2>Questions</h2>
-  <details><summary>How do I get started?</summary><p>Download the Windows x64 ZIP from the latest GitHub release. Extract it and run RuKeyboard.exe. The app is unsigned. You can compare its SHA-256 with the release notes before running it.</p></details>
+  <details><summary>How do I get started?</summary><p>Download <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">RuKeyboard for Windows x64</a>, extract the entire ZIP and run RuKeyboard.exe. Upgrading? Exit from the tray first, keep your settings and dictionaries, then reopen Welcome setup from the tray menu. The app is unsigned. You can compare its SHA-256 with the release notes before running it.</p></details>
   <details><summary>Where does my typing go?</summary><p>Click a text field in another app first. You can also click the on-screen letters with Bind mode off. RuKeyboard sends Unicode input there without touching the clipboard. Some games, elevated windows and secure fields may reject it. The images here are screenshots of the Windows app.</p></details>
-  <details><summary>Does it record keystrokes?</summary><p>No. Bind mode (called physical keyboard mode in Settings) uses a keyboard hook only while active and visible. It highlights keys onscreen, so turn it off before entering sensitive information. The app works offline and stores preferences locally.</p></details>
-  <details><summary>How do I hide the keyboard?</summary><p>Press <kbd>Ctrl + Alt + K</kbd> or click the dash. The shortcut or tray icon brings it back. Hiding suspends physical typing.</p></details>
+  <details><summary>Does it record keystrokes?</summary><p>No. Bind mode (called physical keyboard mode in Settings) uses a keyboard hook only while active and visible. It highlights keys onscreen, so turn it off before entering sensitive information. Speech and dictionary lookup work offline. Bookmarks and optional lookup history are stored locally. Checking or downloading a pack contacts GitHub.</p></details>
+  <details><summary>How do I hide the keyboard?</summary><p>Press <kbd>Ctrl + Alt + K</kbd> to hide or show it. On fresh installs, closing the window hides it in the tray and RuKeyboard launches at sign-in. Change either setting in General. Right-click the tray icon and choose Exit to quit.</p></details>
 </section>
 </main>
 <footer><a class="source" href="https://github.com/StikiStock/RuKeyboard">RuKeyboard on GitHub</a><a href="https://github.com/StikiStock/RuKeyboard/blob/main/docs/Guide.txt">User guide</a><a href="https://github.com/StikiStock/RuKeyboard/releases">Release history</a></footer>
