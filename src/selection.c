@@ -6,6 +6,50 @@
 #include <stdio.h>
 #endif
 
+static BOOL mozilla(HWND window) {
+    WCHAR cls[64] = {0};
+    return GetClassNameW(window, cls, ARRAYSIZE(cls)) && !wcscmp(cls, L"MozillaWindowClass");
+}
+
+// Firefox can miss a selection made before accessibility starts. Connect
+// to the foreground window without asking for any text or selection.
+static HWINEVENTHOOK foregroundHook;
+static LONG preparing;
+static DWORD WINAPI prepare_browser(void *arg) {
+    HWND window = arg;
+    if (SUCCEEDED(CoInitializeEx(NULL, COINIT_MULTITHREADED))) {
+        IUIAutomation *a = NULL;
+        if (SUCCEEDED(CoCreateInstance(&CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER,
+                                       &IID_IUIAutomation, (void **)&a))) {
+            IUIAutomationElement *root = NULL;
+            if (window == GetForegroundWindow() && mozilla(window) &&
+                SUCCEEDED(IUIAutomation_ElementFromHandle(a, window, &root)) && root)
+                IUIAutomationElement_Release(root);
+            IUIAutomation_Release(a);
+        }
+        CoUninitialize();
+    }
+    InterlockedExchange(&preparing, 0);
+    return 0;
+}
+static void CALLBACK on_foreground(HWINEVENTHOOK hook, DWORD event, HWND window, LONG object,
+                                   LONG child, DWORD thread, DWORD time) {
+    if (hook && hook == foregroundHook && mozilla(window) &&
+        !InterlockedCompareExchange(&preparing, 1, 0) &&
+        !QueueUserWorkItem(prepare_browser, window, WT_EXECUTEDEFAULT))
+        InterlockedExchange(&preparing, 0);
+}
+void selection_watch(BOOL enabled) {
+    if (!enabled && foregroundHook) {
+        UnhookWinEvent(foregroundHook);
+        foregroundHook = NULL;
+    } else if (enabled && !foregroundHook) {
+        foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL,
+                                         on_foreground, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        on_foreground(foregroundHook, EVENT_SYSTEM_FOREGROUND, GetForegroundWindow(), 0, 0, 0, 0);
+    }
+}
+
 static HWND focused(void) {
     GUITHREADINFO info = {sizeof(info)};
     return GetGUIThreadInfo(0, &info) ? info.hwndFocus : NULL;
@@ -295,9 +339,7 @@ LPCWSTR selection_read(Selection *s, int limit) {
     LPCWSTR error = read_focused(a, s, limit);
     // Give Firefox an extra opportunity to initialize its accessibility tree
     // on a cold first request. Successful lookups never sleep.
-    WCHAR cls[64] = {0};
-    GetClassNameW(s->foreground, cls, ARRAYSIZE(cls));
-    int retries = !wcscmp(cls, L"MozillaWindowClass") ? 2 : 1;
+    int retries = mozilla(s->foreground) ? 2 : 1;
     for (int i = 0; i < retries && selection_needs_paste(error); ++i) {
         Sleep(i ? 250 : 120);
         if (!selection_current(s)) {

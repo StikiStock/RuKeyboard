@@ -6,6 +6,9 @@ $testProfile = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([
 @'
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.startup.windowsLaunchOnLogin.disableLaunchOnLoginPrompt", true);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
 user_pref("browser.startup.homepage_override.mstone", "ignore");
 '@ | Set-Content "$testProfile/user.js" -Encoding utf8
 @'
@@ -13,8 +16,10 @@ user_pref("browser.startup.homepage_override.mstone", "ignore");
 <style>body {display:grid;place-items:center;height:100vh;margin:0;font:32px sans-serif}</style>
 <div><span>друзьями</span><input hidden value="Я гуляю с друзьями."></div>
 <script>
-window.onload = function selectPage() {
-  if (!document.hasFocus()) return setTimeout(selectPage, 100);
+document.title = "RuKeyboard ready fixture";
+window.onclick = function selectPage() {
+  window.onclick = null;
+  if (!document.hasFocus()) return;
   const range = document.createRange();
   range.selectNodeContents(document.querySelector("span").firstChild);
   getSelection().removeAllRanges();
