@@ -31,6 +31,8 @@ Extract the app ZIP and run **RuKeyboard.exe**. Leave Windows set to English. Cl
 
 The standard ZIP includes two **Tiny-Voca** Russian voices. Keep the whole `TinyVoca` folder next to the EXE. Lite can use an installed Russian SAPI voice or you can add the [voice pack](https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-voices.zip) later.
 
+On a fresh install, **Launch on startup** and **Minimize to tray on close** are enabled. RuKeyboard starts in the tray at Windows sign-in. Click the tray icon to reopen it or right-click and choose **Exit** to quit. Change either setting in **Settings → General**. Upgrades keep your preferences.
+
 **For RuHover**, extract a dictionary beside the EXE. Choose `RuKeyboard.fa.dict` for Persian or bilingual cards, or `RuKeyboard.dict` for English. The Persian pack contains English glosses too. RU Bind and RuSpeak work without a dictionary.
 
 | Feature | Shortcut | To get started |

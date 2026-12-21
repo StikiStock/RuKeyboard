@@ -231,12 +231,12 @@ General and controls
   Settings is open. Drag edges or corners to resize. In General, lock
   either movement or resizing independently, or enable edge snapping.
   Reset size and position acts immediately, including from the tray.
-* The dash hides the keyboard in the notification area. Click the tray
-  icon to toggle visibility. Right-click to access Settings or Exit. The
-  top-right X exits by default. Settings > General > Minimize to tray on
-  close removes the dash and makes X hide the keyboard. You can also
-  toggle this option from the tray menu. Tray > Exit always quits.
-  Relaunching the program reveals a hidden instance.
+* On a fresh installation, X hides the keyboard in the notification area.
+  Click the tray icon to show it again. Right-click and choose Exit to quit.
+  Turning off Minimize to tray on close restores the dash and makes X exit.
+  Both this setting and Launch on startup are on by default in General.
+  Upgrades preserve existing preferences. Reset all to defaults followed
+  by Save enables both options.
 * Right-click the top bar or the tray icon for Lock position and Lock
   size. Both are independent and take effect immediately. Menu changes
   persist even if you cancel other edits in Settings. Right-clicking the
@@ -268,9 +268,9 @@ Rebuild on Windows
    For Tiny-Voca, extract the voice pack next to the EXE.
 
 For an isolated development build, run build.cmd test. RuKeyboardTest.exe
-uses RuKeyboardTest.ini, a separate startup value and a separate instance
+uses RuKeyboardTest.ini, a simulated startup key and a separate instance
 name. It skips legacy migration. Exit the normal app first to avoid global
-shortcut conflicts. Disable test startup before deleting the test copy.
+shortcut conflicts.
 
 Cross-compilation from Linux also works. From src, use the two Zig
 commands in build.cmd without the Windows error handler. Omit %flags%

@@ -14,11 +14,13 @@
 #define DEFAULT_KEY MAKEWORD('K', HOTKEYF_CONTROL | HOTKEYF_ALT)
 #ifdef RK_TEST
 #define TITLE L"RuKeyboardTest"
+// Exercise the same registry code without registering a test binary at sign-in.
+#define RUN L"Software\\RuKeyboardTest\\MockRun"
 #else
 #define TITLE L"RuKeyboard"
+#define RUN L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #endif
 #define CLASS TITLE L".Floating.1"
-#define RUN L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define WHITE RGB(255, 255, 255)
 enum { LETTER, CAPS, SHIFT, BACK, ENTER, SPACE, STRESS, THEME, SETTINGS, HIDE, QUIT, PHYSICAL };
 typedef struct {
@@ -150,6 +152,7 @@ static BOOL setStartup(BOOL enable) {
 }
 // Upgrade a portable installation without replacing an existing RuKeyboard profile.
 #define LEGACY_NAME L"RussianKeyboard"
+static BOOL freshProfile;
 static BOOL openProfile(void) {
 #ifndef RK_TEST
     WCHAR old[MAX_PATH];
@@ -160,7 +163,13 @@ static BOOL openProfile(void) {
         GetFileAttributesW(old) != INVALID_FILE_ATTRIBUTES && !CopyFileW(old, ini, TRUE))
         return FALSE;
 #endif
-    return writeInt(L"Version", 1);
+    // Determine this after any legacy copy and before creating the INI.
+    BOOL fresh = GetFileAttributesW(ini) == INVALID_FILE_ATTRIBUTES &&
+                 GetLastError() == ERROR_FILE_NOT_FOUND;
+    if (!writeInt(L"Version", 1) || (fresh && !writeInt(L"HideOnClose", 1)))
+        return FALSE;
+    freshProfile = fresh;
+    return TRUE;
 }
 #ifndef RK_TEST
 static void upgradeStartup(void) {
@@ -480,7 +489,7 @@ static void restoreDefaults(HWND h) {
                     L"Your saved custom layout will be preserved. Click Save to apply changes.",
                     TITLE, MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
         return;
-    options = (Options){.opacity = 100, .zoom = 3};
+    options = (Options){.opacity = 100, .zoom = 3, .hideOnClose = TRUE};
     corners = 2;
     theme = face = 0;
     bold = FALSE;
@@ -488,7 +497,7 @@ static void restoreDefaults(HWND h) {
     SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, MODE_DEFAULT, 0);
     features_dialog(h, TRUE);
     showKey(h, DEFAULT_KEY);
-    CheckDlgButton(h, 203, BST_UNCHECKED);
+    CheckDlgButton(h, 203, BST_CHECKED);
     syncOptions(h);
     refreshLayout();
 }
@@ -2419,6 +2428,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     }
     updateTips(mainWin);
     features_init(mainWin, ini, exe);
+    // Register once, after a successful launch. Never restore a removed entry
+    // on subsequent runs or take over a different portable installation.
+    if (freshProfile &&
+        RegGetValueW(HKEY_CURRENT_USER, RUN, TITLE, RRF_RT_ANY, NULL, NULL, NULL) ==
+            ERROR_FILE_NOT_FOUND &&
+        RegGetValueW(HKEY_CURRENT_USER, RUN, LEGACY_NAME, RRF_RT_ANY, NULL, NULL, NULL) ==
+            ERROR_FILE_NOT_FOUND && !setStartup(TRUE))
+        warn(mainWin, L"Could not enable Launch on startup. Check Settings > General.");
     if (lstrcmpiW(args, L"/tray") || !registered || !added)
         ShowWindow(mainWin, SW_SHOWNOACTIVATE);
     MSG msg;
