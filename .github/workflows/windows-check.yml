@@ -2,7 +2,7 @@ name: Windows build and transcription tests
 on:
   push:
     branches: [main]
-    paths: ['docs/releases/v1.8.0.md']
+    paths: ['docs/releases/v1.8.1.md']
   pull_request:
     paths:
       - 'src/**'
@@ -148,10 +148,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v1.8.0 >/dev/null 2>&1; then exit 0; fi
-          cp docs/releases/v1.8.0.md notes.md
+          if gh release view v1.8.1 >/dev/null 2>&1; then exit 0; fi
+          cp docs/releases/v1.8.1.md notes.md
           printf '\n### SHA-256\n\n```\n' >> notes.md
           cat checksums.txt >> notes.md
           printf '```\n' >> notes.md
-          gh release create v1.8.0 --target "$GITHUB_SHA" --title "RuKeyboard 1.8.0 — Read along with RuSpeak" --notes-file notes.md RuKeyboard-windows-x64.zip RuKeyboard-dictionary.zip
-          gh release view v1.8.0 --json url,assets,tagName
+          gh release create v1.8.1 --target "$GITHUB_SHA" --title "RuKeyboard 1.8.1 — Copy transcriptions and improve Firefox selection" --notes-file notes.md RuKeyboard-windows-x64.zip RuKeyboard-dictionary.zip
+          gh release view v1.8.1 --json url,assets,tagName
