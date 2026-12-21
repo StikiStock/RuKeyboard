@@ -40,7 +40,12 @@ function FetchPack($client,$url,$out,$limit) {
 }
 function InstallPack($zip,$digest) {
     ProgressValue 92
-    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $digest) { throw 'digest' }
+    # Use the platform SHA-256 implementation even in hosts without Get-FileHash.
+    $sha=[Security.Cryptography.SHA256]::Create()
+    $archiveStream=[IO.File]::OpenRead($zip)
+    try { $actual=[BitConverter]::ToString($sha.ComputeHash($archiveStream)).Replace('-','') }
+    finally { $archiveStream.Dispose(); $sha.Dispose() }
+    if ($actual -ne $digest) { throw 'digest' }
     ProgressValue 95
     $extract = Join-Path $stage 'unpacked'
     [IO.Compression.ZipFile]::ExtractToDirectory($zip,$extract)
