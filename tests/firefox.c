@@ -20,16 +20,6 @@ static int check(LPCWSTR title, LPCWSTR expected, int limit) {
         RECT rect;
         GetWindowRect(s.foreground, &rect);
         s.cursor = (POINT){(rect.left+rect.right)/2, (rect.top+rect.bottom)/2};
-        if (!expected) {
-            Sleep(2000);
-            if (!selection_current(&s) || GetAncestor(WindowFromPoint(s.cursor), GA_ROOT) != s.foreground ||
-                !SetCursorPos(s.cursor.x, s.cursor.y)) return 1;
-            INPUT click[2] = {0};
-            click[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
-            click[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
-            wprintf(L"Firefox clicking fixture\n");
-            return SendInput(2, click, sizeof(INPUT)) != 2;
-        }
         Sleep(350);
         DWORD sequence = GetClipboardSequenceNumber();
         LPCWSTR error = selection_read(&s, limit);
@@ -50,9 +40,7 @@ static int check(LPCWSTR title, LPCWSTR expected, int limit) {
 int main(void) {
     if (FAILED(CoInitializeEx(NULL, COINIT_MULTITHREADED))) return 1;
     selection_watch(TRUE);
-    int bad = check(L"RuKeyboard ready fixture", NULL, 0);
-    if (!bad) bad = check(L"RuKeyboard page fixture", L"друзьями", 127);
-    else return 1;
+    int bad = check(L"RuKeyboard page fixture", L"друзьями", 127);
     bad |= check(L"RuKeyboard repeat fixture", L"друзьями", 127);
     bad |= check(L"RuKeyboard input fixture", L"Я гуляю с друзьями.", TEXT_LIMIT);
     selection_watch(FALSE);
