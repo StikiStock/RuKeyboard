@@ -56,7 +56,7 @@ static BOOL register_key(int id, WORD k) {
 void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     mainWindow = h;
     profile = path;
-    words_init(path);
+    words_init(h,path);
     lstrcpynW(defaultPath, exe, MAX_PATH);
     WCHAR *leaf = wcsrchr(defaultPath, L'\\');
     if (!leaf || leaf-defaultPath + 1 + ARRAYSIZE(L"RuKeyboard.dict") > MAX_PATH)

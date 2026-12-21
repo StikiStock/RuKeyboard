@@ -2264,6 +2264,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             drag(h, NULL);
         return 0;
     case WM_HOTKEY:
+        if (!IsWindowEnabled(h) && !editor) return 0;
         if (editor) {
             if (registered && wp == shortcut)
                 toggle();
@@ -2291,11 +2292,15 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         else if (!dialog || IsWindowEnabled(dialog))
             toggle();
         return 0;
+    case OPEN_WORDS:
+        if (IsWindowEnabled(h) && !editor) vocabulary(h);
+        return 0;
     case WM_APP + 2:
         if (!IsWindowVisible(h))
             toggle();
         return 0;
     case TRAY:
+        if (!IsWindowEnabled(h)) return 0;
         if (lp == WM_LBUTTONUP)
             toggle();
         if (lp == WM_RBUTTONUP)

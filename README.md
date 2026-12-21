@@ -33,7 +33,17 @@ The standard ZIP includes two **Tiny-Voca** Russian voices. Keep the whole `Tiny
 
 On a fresh install, **Launch on startup** and **Minimize to tray on close** are enabled. RuKeyboard starts in the tray at Windows sign-in. Click the tray icon to reopen it or right-click and choose **Exit** to quit. Change either setting in **Settings → General**. Upgrades keep your preferences.
 
-**For RuHover**, extract a dictionary beside the EXE. Choose `RuKeyboard.fa.dict` for Persian or bilingual cards, or `RuKeyboard.dict` for English. The Persian pack contains English glosses too. RU Bind and RuSpeak work without a dictionary.
+### First launch
+
+1. **Dictionary** — Choose English, فارسی or both. **Open downloads** installs the dictionary you choose. To save your last 100 lookups on this device, enable history.
+2. **Speech** — Choose a voice and click **Listen**. Lite users can install both neural voices here.
+3. **Shortcuts** — Choose your tools, review startup and tray settings, then click **Finish**. RU Bind starts in its off state even with the shortcut enabled.
+
+**Skip setup** keeps the original preferences. To run it again, right-click the tray icon or keyboard header and choose **Welcome setup**. Existing users can open it the same way.
+
+**Downloads** is also in **Settings → General**. Install one pack at a time or check a managed pack for updates. The app contacts GitHub only on request, checks the ZIP against the release SHA-256 list and installs it beside the EXE. This requires Windows PowerShell, internet and a writable folder. Stop speech before replacing the voices. If the voice files are in use, restart the app and install before playing audio. Manual ZIP installation remains available.
+
+**For manual RuHover installation**, extract a dictionary beside the EXE. Choose `RuKeyboard.fa.dict` for Persian or bilingual cards, or `RuKeyboard.dict` for English. The Persian pack contains English glosses too. RU Bind and RuSpeak work without a dictionary.
 
 | Feature | Shortcut | To get started |
 | :--- | :--- | :--- |
@@ -93,6 +103,14 @@ Shortcut lookups appear by the selected word, falling back to the cursor if the 
 Use **Pin** to keep a card beside the next lookup. Drag pinned cards by their title bars to snap them together or to a pinned RuSpeak panel. Choose **Example** when available, or **Play** beside the word, dictionary form or sentence to hear it.
 
 </details>
+
+### Vocabulary
+
+Click **☆** on a word card to keep the current reading. For example, save **за́мок** and **замо́к** separately. Click **★** again to remove a bookmark.
+
+Click **Words** on the card or choose **Vocabulary** in the tray menu or **Settings → General**. Search by spelling, meaning or example. Check **Starred only** for bookmarks or clear it for recent lookups. Double-click a reading to open a pinned card with stress, transcription, grammar and examples where available. Click **Play** to listen when pronunciation is enabled.
+
+History starts off. **Keep my last 100 lookups** records direct lookups on this device, excluding automatic RuSpeak hovers. Turn it off to pause recording. **Clear history** keeps bookmarks. The local file beside the INI holds up to 1,000 bookmarks and the recent readings. It stores snapshots, so reviewing works after removing a pack.
 
 ## RuSpeak
 
@@ -179,7 +197,7 @@ Get-FileHash .\RuKeyboard.exe -Algorithm SHA256
 
 **Turn off RU Bind before entering passwords.** Its key highlights are visible to anyone watching the screen. The Windows keyboard hook runs only while RU Bind is active and visible. RuKeyboard doesn’t log or transmit keystrokes.
 
-RuHover and RuSpeak start disabled. They request selected text through Windows UI Automation when you invoke them. Copying and pasting are explicit actions. The default speech worker runs locally. It keeps recent single-word audio in memory and exits when idle. An [optional external speech program](docs/Experimental.md) receives the text you select and may send it online.
+RuHover and RuSpeak start disabled until enabled in setup or Settings. The local vocabulary file (`RuKeyboard.ini.words`) is unencrypted. Keep it private when copying a portable installation. They request selected text through Windows UI Automation when you invoke them. Copying and pasting are explicit actions. The default speech worker runs locally. It keeps recent single-word audio in memory and exits when idle. An [optional external speech program](docs/Experimental.md) receives the text you select and may send it online.
 
 ## Build from source
 

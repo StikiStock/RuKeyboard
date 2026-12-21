@@ -124,7 +124,7 @@ static INT_PTR CALLBACK welcome_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         if (!dialog) {
             if (!WritePrivateProfileStringW(L"Dictionary",L"Remember",IsDlgButtonChecked(h,807)?L"1":L"0",ini))
                 warn(h,L"Could not save your history preference.");
-            words_init(ini);
+            words_init(mainWin,ini);
             EndDialog(h,1);
         }
     } else return FALSE;

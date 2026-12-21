@@ -101,7 +101,7 @@ int main(void) {
     check_snap();
     WCHAR dir[MAX_PATH], ini[MAX_PATH];
     assert(GetTempPathW(MAX_PATH,dir) && GetTempFileNameW(dir,L"rkw",0,ini));
-    words_init(ini);
+    words_init(NULL,ini);
     assert(!remember && !wordCount && !damagedWords);
     word(TRUE);
     Card *first = lookups;
@@ -120,8 +120,12 @@ int main(void) {
     assert(!wordCount);
     press_button(first, STAR);
     assert(wordCount==1 && words[0].saved && !words[0].recent);
-    words_init(ini);
+    words_init(NULL,ini);
     assert(starred(&first->data->entries[0]));
+    assert(!IsRectEmpty(&first->button[WORDS]));
+    assert(contains_term(&words[0].entry,L"друзьями"));
+    assert(contains_term(&words[0].entry,L"دوست"));
+    assert(!contains_term(&words[0].entry,L"замок"));
     assert(!wcscmp(words[0].entry.field[FA_GLOSS],L"دوست"));
     remember=TRUE;
     note_word(&first->data->entries[0],FALSE);
@@ -132,7 +136,7 @@ int main(void) {
     assert(wordCount==2 && !words[0].saved);
     trim_words(TRUE);
     save_words();
-    words_init(ini);
+    words_init(NULL,ini);
     assert(wordCount==1 && words[0].saved && !words[0].recent);
     press_button(first,STAR);
     assert(!wordCount);

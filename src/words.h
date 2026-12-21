@@ -9,7 +9,18 @@ static StudyWord *words;
 static int wordCount;
 static BOOL remember, damagedWords, reviewing;
 static WCHAR notebook[MAX_PATH], wordProfile[MAX_PATH];
-static HWND shelf;
+static HWND shelf, wordOwner;
+static int wordCapacity;
+static BOOL reserve_words(int needed) {
+    if (needed<=wordCapacity) return TRUE;
+    int count=max(needed, min(RECENTS+SAVED+1,max(16,wordCapacity*2)));
+    StudyWord *next=realloc(words,count*sizeof(*words));
+    if (!next) return FALSE;
+    ZeroMemory(next+wordCapacity,(count-wordCapacity)*sizeof(*words));
+    words=next;
+    wordCapacity=count;
+    return TRUE;
+}
 
 static int word_index(const Analysis *a) {
     for (int i = 0; i < wordCount; ++i) {
@@ -32,6 +43,7 @@ static BOOL word_file(HANDLE f, BOOL save) {
     DWORD header[] = {0x31574b52, (DWORD)wordCount};
     if (!transfer_words(f,header,sizeof(header),save) || header[0]!=0x31574b52 ||
         header[1] > RECENTS + SAVED) return FALSE;
+    if (!reserve_words(header[1])) return FALSE;
     int fav = 0, hist = 0;
     for (DWORD i=0; i<header[1]; i++) {
         StudyWord *w = words+i;
@@ -54,13 +66,15 @@ static BOOL word_file(HANDLE f, BOOL save) {
     if (!save) wordCount = header[1];
     return TRUE;
 }
-void words_init(LPCWSTR path) {
+void words_init(HWND owner,LPCWSTR path) {
+    wordOwner=owner;
     free(words);
-    words = calloc(RECENTS + SAVED + 1, sizeof(*words));
+    words = NULL;
+    wordCapacity = 0;
     wordCount = 0;
     lstrcpynW(wordProfile,path,MAX_PATH);
     remember = GetPrivateProfileIntW(L"Dictionary",L"Remember",0,path) == 1;
-    damagedWords = !words || FAILED(StringCchPrintfW(notebook,MAX_PATH-5,L"%s.words",path));
+    damagedWords = FAILED(StringCchPrintfW(notebook,MAX_PATH-5,L"%s.words",path));
     if (damagedWords) return;
     HANDLE f = CreateFileW(notebook,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,0,NULL);
     if (f == INVALID_HANDLE_VALUE) {
@@ -71,11 +85,15 @@ void words_init(LPCWSTR path) {
     CloseHandle(f);
 }
 static BOOL store_words(void) {
-    if (damagedWords || !words) return FALSE;
-    WCHAR tmp[MAX_PATH];
-    StringCchPrintfW(tmp,MAX_PATH,L"%s.tmp",notebook);
-    HANDLE f = CreateFileW(tmp,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);
-    if (f == INVALID_HANDLE_VALUE) return FALSE;
+    if (damagedWords) return FALSE;
+    WCHAR tmp[MAX_PATH],dir[MAX_PATH];
+    wcscpy(dir,notebook);
+    WCHAR *leaf=wcsrchr(dir,L'\\');
+    if (!leaf) return FALSE;
+    leaf[1]=0;
+    if (!GetTempFileNameW(dir,L"rkw",0,tmp)) return FALSE;
+    HANDLE f = CreateFileW(tmp,GENERIC_WRITE,0,NULL,TRUNCATE_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (f == INVALID_HANDLE_VALUE) { DeleteFileW(tmp); return FALSE; }
     BOOL ok = word_file(f,TRUE) && FlushFileBuffers(f);
     CloseHandle(f);
     if (ok && MoveFileExW(tmp,notebook,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) return TRUE;
@@ -86,7 +104,7 @@ static void save_words(void) {
     if (!store_words()) {
         WCHAR path[MAX_PATH];
         lstrcpynW(path,wordProfile,MAX_PATH);
-        words_init(path);
+        words_init(wordOwner,path);
         popup_message(L"Could not save vocabulary. Check permissions and the .words file.");
     }
     for (Card *p=lookups; p; p=p->next) InvalidateRect(p->h,NULL,FALSE);
@@ -101,12 +119,12 @@ static void trim_words(BOOL clear) {
             ++out;
         }
     }
-    SecureZeroMemory(words+out,(wordCount-out)*sizeof(*words));
+    if (out<wordCount) SecureZeroMemory(words+out,(wordCount-out)*sizeof(*words));
     wordCount=out;
 }
 static void note_word(const Analysis *a, BOOL star) {
     if (!star && (!remember || reviewing)) return;
-    if (!words || damagedWords) {
+    if (damagedWords) {
         if (star) popup_message(L"Cannot open the local vocabulary file.");
         return;
     }
@@ -120,7 +138,13 @@ static void note_word(const Analysis *a, BOOL star) {
     if (i>=0) {
         item=words[i];
         if (*a->field[FA_GLOSS] || !*item.entry.field[FA_GLOSS]) item.entry=*a;
-    } else i=wordCount++;
+    } else {
+        if (!reserve_words(wordCount+1)) {
+            popup_message(L"Not enough memory to save this reading.");
+            return;
+        }
+        i=wordCount++;
+    }
     if (star) item.saved=!item.saved;
     else item.recent=TRUE;
     if (!star) {
@@ -137,6 +161,17 @@ static int selection_index(HWND h) {
     int i=(int)SendDlgItemMessageW(h,602,LB_GETITEMDATA,n,0);
     return i>=0 && i<wordCount ? i : -1;
 }
+static BOOL contains_term(const Analysis *a, LPCWSTR query) {
+    if (!*query) return TRUE;
+    for (int j=0;j<FIELDS;j++) {
+        WCHAR key[512];
+        wcscpy(key,a->field[j]);
+        unstress(key);
+        CharLowerBuffW(key,lstrlenW(key));
+        if (wcsstr(key,query)) return TRUE;
+    }
+    return FALSE;
+}
 static void refresh_list(HWND h) {
     WCHAR query[128], label[1100];
     GetDlgItemTextW(h,601,query,128);
@@ -149,16 +184,12 @@ static void refresh_list(HWND h) {
         StudyWord *w=words+i;
         if (!(stars ? w->saved : w->recent)) continue;
         WCHAR (*f)[512]=w->entry.field;
-        BOOL match=!*query;
-        for (int j=0;j<FIELDS && !match;j++) {
-            WCHAR key[512];
-            wcscpy(key,f[j]); unstress(key);
-            CharLowerBuffW(key,lstrlenW(key));
-            match=wcsstr(key,query)!=NULL;
-        }
-        if (!match) continue;
+        if (!contains_term(&w->entry,query)) continue;
+        Display *display=(Display*)GetWindowLongPtrW(h,DWLP_USER);
+        LPCWSTR meaning=display->language==LANG_EN ? f[GLOSS] : f[FA_GLOSS];
+        if (!*meaning && (display->language==LANG_BOTH || display->fallback)) meaning=f[GLOSS];
         StringCchPrintfW(label,1100,L"%s%s    %s",w->saved?L"★  ":L"",f[FORM],
-                          *f[FA_GLOSS]?f[FA_GLOSS]:f[GLOSS]);
+                          meaning);
         int row=(int)SendDlgItemMessageW(h,602,LB_ADDSTRING,0,(LPARAM)label);
         if (row>=0) { SendDlgItemMessageW(h,602,LB_SETITEMDATA,row,i); ++total; }
     }
@@ -169,8 +200,9 @@ static void refresh_list(HWND h) {
         L"Double-click a reading to review it." : stars ? L"Click ☆ on any RuHover card to save a reading." :
         L"No matches. History records direct lookups when enabled.");
 }
-static INT_PTR CALLBACK word_dialog(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
+static INT_PTR CALLBACK word_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     if (msg==WM_INITDIALOG) {
+        SetWindowLongPtrW(h,DWLP_USER,lp);
         shelf=h;
         CheckDlgButton(h,603,remember);
         CheckDlgButton(h,600,!remember);
@@ -199,17 +231,13 @@ static INT_PTR CALLBACK word_dialog(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         r->count=1; r->entries[0]=words[i].entry;
         Display d=*(Display*)GetWindowLongPtrW(h,DWLP_USER);
         d.pinned=d.stress=d.grammar=d.examples=d.transcription=TRUE;
-        if (!*r->entries[0].field[FA_GLOSS] && !*r->entries[0].field[FA_GRAMMAR]) d.language=LANG_EN;
+
         POINT pt; GetCursorPos(&pt);
         reviewing=TRUE;
         popup_result(r,r->entries[0].field[FORM],pt,pt.y,d);
         reviewing=FALSE;
     } else return FALSE;
     return TRUE;
-}
-static INT_PTR CALLBACK word_proc(HWND h,UINT m,WPARAM w,LPARAM l) {
-    if (m==WM_INITDIALOG) SetWindowLongPtrW(h,DWLP_USER,l);
-    return word_dialog(h,m,w,l);
 }
 void words_open(HWND owner,Display d) {
     if (shelf) { SetForegroundWindow(shelf); return; }

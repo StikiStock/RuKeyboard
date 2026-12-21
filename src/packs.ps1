@@ -32,7 +32,7 @@ function FetchPack($client,$url,$out,$limit) {
                 if ($file.Length -gt $limit) { throw 'size' }
                 if ($limit -gt 1MB) {
                     $percent = if ($length) { [int](90*$file.Length/$length) } else { 5 }
-                    if ($last -ne $percent) { ProgressValue $percent; $last=$percent }
+                    if ($last -ne $percent -or [IO.File]::Exists($bar + '.cancel')) { ProgressValue $percent; $last=$percent }
                 }
             }
         } finally { $file.Dispose() }
@@ -55,7 +55,7 @@ function InstallPack($zip,$digest) {
         $null = [IO.Directory]::CreateDirectory($notices)
         foreach ($item in [IO.Directory]::GetFiles($extract)) {
             if ($item -ne $source) {
-                [IO.File]::Copy($item,(Join-Path $notices ([IO.Path]::GetFileName($item)+'.txt')),$true)
+                [IO.File]::Copy($item,(Join-Path $notices ([IO.Path]::GetFileNameWithoutExtension($item)+'.txt')),$true)
             }
         }
     } else {
@@ -94,8 +94,8 @@ try {
     FetchPack $client ($base+'checksums.txt') $manifest 64KB
     $pattern='^([a-fA-F0-9]{64}) +'+[regex]::Escape($archive)+'$'
     $matchesFound=@([IO.File]::ReadAllLines($manifest) | Where-Object { $_ -cmatch $pattern })
-    if ($matchesFound.Count -ne 1 -or $matchesFound[0] -cnotmatch $pattern) { throw 'manifest' }
-    $digest=$Matches[1]
+    if ($matchesFound.Count -ne 1) { throw 'manifest' }
+    $digest=[regex]::Match($matchesFound[0],$pattern).Groups[1].Value
     if ($checkOnly) {
         $code=6
         if ([IO.File]::Exists($receipt) -and [IO.File]::ReadAllText($receipt) -eq $digest -and (Test-Path -LiteralPath $dest)) { $code=5 }

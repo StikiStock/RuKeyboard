@@ -142,8 +142,11 @@ Only a shortcut requests the selection. The client
 checks focused elements, rejects missing or positive password metadata, verifies
 focus again, and requests one text range. The limits are 127 UTF-16 units for
 lookup and 8192 for speech. Empty, multi-range and unsupported selections may
-return an error. No screen capture, clipboard monitoring, automatic copying,
-history or network requests by the reader. **Copy** replaces the clipboard
+return an error. The selection reader does not monitor the clipboard or send text
+online. Vocabulary can save a local dictionary snapshot when you click the
+star or opt in to recent lookups. The unencrypted file sits beside the INI.
+Opening Downloads does not start a network request. Checking or installing
+a pack contacts GitHub without including lookup or speech text. **Copy** replaces the clipboard
 with the dictionary entry. **Copy [ ]** copies just the bracketed transcription. Windows clipboard
 history and syncing can then apply. Manual paste is handled by the Windows edit
 control. Do not select sensitive material. Provider metadata cannot identify

@@ -8,7 +8,7 @@
 #include <windowsx.h>
 #include <strsafe.h>
 
-enum { CLOSE = 1, PIN, STAR, COPY, COPY_TRANSCRIPTION, COPY_FA, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
+enum { CLOSE = 1, PIN, STAR, WORDS, COPY, COPY_TRANSCRIPTION, COPY_FA, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
 typedef struct Card {
     struct Card *next;
     HWND h;
@@ -588,17 +588,18 @@ static void paint(Card *c) {
                     paragraph(&a, top + mainHeight, 328, c->secondTranslation, 0, c->otherCaption);
             }
             block(dc, (RECT){1, scale(c, y - 3), r.right, scale(c, y - 3) + 1}, a.p->line);
-            line(&a, 7, y, 62, 32, 0, L"Copy", COPY);
+            line(&a, 4, y, 50, 32, 0, L"Copy", COPY);
+            line(&a, 56, y, 61, 32, 0, L"Words", WORDS);
             if (c->data->count > 1) {
                 WCHAR page[32];
                 wsprintfW(page, L"%d / %d%s", c->page + 1, c->data->count,
                           c->data->more ? L"+" : L"");
-                line(&a, 86, y, 34, 32, 2, L"‹", PREV);
-                line(&a, 130, y, 74, 32, 0, page, 0);
-                line(&a, 200, y, 34, 32, 2, L"›", NEXT);
+                line(&a, 118, y, 30, 32, 2, L"‹", PREV);
+                line(&a, 151, y, 68, 32, 0, page, 0);
+                line(&a, 220, y, 30, 32, 2, L"›", NEXT);
             }
             if (c->example)
-                line(&a, 244, y, 106, 32, 0, c->expanded ? L"Hide ▴" : L"Example ▾", DETAILS);
+                line(&a, 251, y, 101, 32, 0, c->expanded ? L"Hide ▴" : L"Example ▾", DETAILS);
         }
     }
     BitBlt(target, 0, 0, r.right + 1, r.bottom + 1, dc, 0, 0, SRCCOPY);
@@ -693,6 +694,10 @@ static void action(Card *c, int id) {
             playback_pause();
         else
             pronounce(replay);
+        return;
+    case WORDS:
+        if (shelf) SetForegroundWindow(shelf);
+        else if (wordOwner) PostMessageW(wordOwner,OPEN_WORDS,0,0);
         return;
     case STAR:
         note_word(&c->data->entries[c->page],TRUE);

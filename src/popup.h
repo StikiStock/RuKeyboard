@@ -47,5 +47,6 @@ void popup_player(LPCWSTR text, PlayerState state, int pass, int total);
 
 void popup_word(LPCWSTR text, UINT offset, UINT length);
 void popup_neural(BOOL enabled);
-void words_init(LPCWSTR path);
+#define OPEN_WORDS (WM_APP + 43)
+void words_init(HWND owner,LPCWSTR path);
 void words_open(HWND owner, Display d);
