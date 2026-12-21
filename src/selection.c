@@ -2,6 +2,9 @@
 #include "selection.h"
 #include <initguid.h>
 #include <uiautomation.h>
+#ifdef TRACE_SELECTION
+#include <stdio.h>
+#endif
 
 static HWND focused(void) {
     GUITHREADINFO info = {sizeof(info)};
@@ -77,6 +80,9 @@ static LPCWSTR find_range(IUIAutomation *a, IUIAutomationElement *focus,
             status = protected_field;
             break;
         }
+#ifdef TRACE_SELECTION
+        wprintf(L"Firefox control %d depth %d\n", type, depth);
+#endif
         BOOL boundary = type == UIA_DocumentControlTypeId || type == UIA_WindowControlTypeId ||
                         !structural(type);
         IUIAutomationTextPattern *pattern = NULL;
@@ -89,6 +95,9 @@ static LPCWSTR find_range(IUIAutomation *a, IUIAutomationElement *focus,
             IUIAutomationTextPattern_Release(pattern);
             if (SUCCEEDED(hr) && ranges) {
                 hr = IUIAutomationTextRangeArray_get_Length(ranges, &count);
+#ifdef TRACE_SELECTION
+                wprintf(L"Firefox ranges %d\n", count);
+#endif
                 if (SUCCEEDED(hr) && count == 1)
                     hr = IUIAutomationTextRangeArray_GetElement(ranges, 0, result);
                 IUIAutomationTextRangeArray_Release(ranges);

@@ -18,6 +18,7 @@ static int check(LPCWSTR title, LPCWSTR expected, int limit) {
         RECT rect;
         GetWindowRect(s.foreground, &rect);
         s.cursor = (POINT){(rect.left+rect.right)/2, (rect.top+rect.bottom)/2};
+        Sleep(350);
         DWORD sequence = GetClipboardSequenceNumber();
         LPCWSTR error = selection_read(&s, limit);
         if (error) {
@@ -37,6 +38,7 @@ static int check(LPCWSTR title, LPCWSTR expected, int limit) {
 int main(void) {
     if (FAILED(CoInitializeEx(NULL, COINIT_MULTITHREADED))) return 1;
     int bad = check(L"RuKeyboard page fixture", L"друзьями", 127);
+    bad |= check(L"RuKeyboard repeat fixture", L"друзьями", 127);
     bad |= check(L"RuKeyboard input fixture", L"Я гуляю с друзьями.", TEXT_LIMIT);
     CoUninitialize();
     return bad;
