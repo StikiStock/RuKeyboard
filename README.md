@@ -143,6 +143,7 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 
 - If Windows renamed your full dictionary to `RuKeyboard(2).dict`, select that file in **Settings → Dictionary → Browse**. You can keep it in any folder.
 - If Tiny-Voca is marked missing, extract the complete standard ZIP or the voice pack. If the model cannot start, the app can use a Russian SAPI voice.
+- **Test** previews the selected engine without SAPI fallback. If Tiny-Voca fails with the complete voice pack, check the audio device and the [Microsoft Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 - If the SAPI list is empty, check that a Russian desktop SAPI voice is installed, then choose **Refresh** and **Test** in **Settings → Speech**. Some Windows voices are unavailable to desktop SAPI.
 - If the playback bar is hidden, enable **Show controls and retain text until closed** under **Speech**.
 

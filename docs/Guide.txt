@@ -2,8 +2,9 @@ RuKeyboard for Windows 10 and 11 (x64)
 ======================================
 
 Run RuKeyboard.exe from a writable folder. It works offline and needs no
-installer, Russian language pack, AutoHotkey, or separate runtime. The binary
-is unsigned. The visual reference was the keyboard at en.openrussian.org.
+installer, Russian language pack or separate Python installation.
+Tiny-Voca needs the Microsoft Visual C++ x64 runtime. The EXE is unsigned.
+The visual reference was the keyboard at en.openrussian.org.
 
 Settings
 --------
@@ -140,6 +141,10 @@ tray menu after enabling a learning tool.
   TinyVoca folder. Lite users can add RuKeyboard-voices.zip or use an
   installed Russian SAPI voice. Refresh lists installed SAPI voices.
   Advanced controls contextual stress, pitch and fallback to SAPI.
+  Test always previews the chosen engine. If the TinyVoca folder is
+  present but Test fails, check your audio device and the Microsoft
+  Visual C++ v14 x64 Redistributable. Microsoft provides it at
+  https://aka.ms/vc14/vc_redist.x64.exe
   The first request loads the model locally. Changing speed may repeat
   a word. Enable RuSpeak and save. Ctrl+Alt+S reads a selection. Press
   again to stop. Adjust speed, volume, repetition and pauses in Speech.

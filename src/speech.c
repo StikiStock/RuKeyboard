@@ -200,7 +200,9 @@ LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList 
             return NULL;
         // Never repeat a partially spoken passage in a different voice.
         if (progress->pass || !config->fallback)
-            return L"Tiny-Voca unavailable. Check the voice pack or select Windows SAPI.";
+            return tiny_available()
+                ? L"Tiny-Voca playback failed. Check audio and the x64 Visual C++ runtime. See Guide.txt."
+                : L"Extract the TinyVoca folder beside RuKeyboard.exe or select Windows SAPI.";
     }
     WCHAR plain[8193];
     if (!text || wcslen(text) >= ARRAYSIZE(plain)) return L"Invalid speech selection.";

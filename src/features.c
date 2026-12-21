@@ -215,6 +215,8 @@ static void start(enum Task task, LPCWSTR text, Preferences prefs) {
         popup_message(L"Still busy. Try again shortly.");
         return;
     }
+    // A voice preview must never silently demonstrate the fallback voice.
+    if (task == TEST) prefs.speech.fallback = FALSE;
     Engine *e = &prefs.speech.engine;
     if ((task == PLAY || task == TEST) && e->enabled &&
         (!approved.enabled || wcscmp(approved.exe, e->exe) || wcscmp(approved.args, e->args))) {
