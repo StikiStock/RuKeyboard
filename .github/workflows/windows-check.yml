@@ -115,6 +115,9 @@ jobs:
         run: |
           zig cc tests/word-events.c -lole32 -o word-events.exe || exit /b 1
           word-events.exe || exit /b 1
+      - name: Check pack installs, reinstallation and checksum rejection
+        shell: pwsh
+        run: ./tests/packs.ps1
       - name: Launch and close test keyboard
         shell: pwsh
         run: ./tests/windows-smoke.ps1

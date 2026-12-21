@@ -99,6 +99,10 @@ static void check_snap(void) {
 }
 int main(void) {
     check_snap();
+    WCHAR dir[MAX_PATH], ini[MAX_PATH];
+    assert(GetTempPathW(MAX_PATH,dir) && GetTempFileNameW(dir,L"rkw",0,ini));
+    words_init(ini);
+    assert(!remember && !wordCount && !damagedWords);
     word(TRUE);
     Card *first = lookups;
     WCHAR (*f)[512] = first->data->entries[0].field;
@@ -113,6 +117,27 @@ int main(void) {
     measure_entry(first);
     position(first);
     assert(direction(first->meaning) && !direction(first->other) && first->secondGloss);
+    assert(!wordCount);
+    press_button(first, STAR);
+    assert(wordCount==1 && words[0].saved && !words[0].recent);
+    words_init(ini);
+    assert(starred(&first->data->entries[0]));
+    assert(!wcscmp(words[0].entry.field[FA_GLOSS],L"دوست"));
+    remember=TRUE;
+    note_word(&first->data->entries[0],FALSE);
+    assert(wordCount==1 && words[0].recent && words[0].saved);
+    Analysis other=first->data->entries[0];
+    wcscpy(other.field[FORM],L"замо́к");
+    note_word(&other,FALSE);
+    assert(wordCount==2 && !words[0].saved);
+    trim_words(TRUE);
+    save_words();
+    words_init(ini);
+    assert(wordCount==1 && words[0].saved && !words[0].recent);
+    press_button(first,STAR);
+    assert(!wordCount);
+    DeleteFileW(notebook);
+    DeleteFileW(ini);
     press_button(first, COPY_FA);
     assert(!wcscmp(copied, L"دوست"));
     press_button(first, COPY);

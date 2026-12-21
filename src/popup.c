@@ -8,7 +8,7 @@
 #include <windowsx.h>
 #include <strsafe.h>
 
-enum { CLOSE = 1, PIN, COPY, COPY_TRANSCRIPTION, COPY_FA, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
+enum { CLOSE = 1, PIN, STAR, COPY, COPY_TRANSCRIPTION, COPY_FA, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
 typedef struct Card {
     struct Card *next;
     HWND h;
@@ -31,6 +31,7 @@ typedef struct Card {
 } Card;
 static Card *lookups, player, notice;
 #include "reader.h"
+#include "words.h"
 static LRESULT CALLBACK card_proc(HWND, UINT, WPARAM, LPARAM);
 static int scale(Card *c, int x) {
     return MulDiv(x, c->dpi, 96);
@@ -317,6 +318,7 @@ void popup_result(Results *data, LPCWSTR input, POINT point, LONG top, Display s
     c->anchor = point;
     c->above = top;
     lstrcpynW(c->text, input, 128);
+    if (!reading.looking) note_word(&data->entries[0],FALSE);
     c->next = lookups;
     lookups = c;
     show(c);
@@ -531,7 +533,9 @@ static void paint(Card *c) {
     } else {
         BOOL showFA = c->data && c->options.language != LANG_EN &&
                       *c->data->entries[c->page].field[FA_GLOSS];
-        line(&a, 12, 2, showFA ? 150 : 235, 30, 0, c == &notice ? L"RuKeyboard" : c->text, 0);
+        line(&a, 12, 2, showFA ? 120 : 218, 30, 0, c == &notice ? L"RuKeyboard" : c->text, 0);
+        if (c->data) line(&a, showFA ? 132 : 232, 2, 31, 30, 2,
+                          starred(&c->data->entries[c->page]) ? L"★" : L"☆", STAR);
         if (showFA) line(&a, 166, 2, 94, 30, 0, L"Copy فارسی", COPY_FA);
         line(&a, 318, 2, 32, 30, 2, L"×", CLOSE);
         block(dc, (RECT){1, scale(c, 34), r.right, scale(c, 34) + 1}, a.p->line);
@@ -690,6 +694,9 @@ static void action(Card *c, int id) {
         else
             pronounce(replay);
         return;
+    case STAR:
+        note_word(&c->data->entries[c->page],TRUE);
+        return;
     case PIN:
         c->pin = !c->pin;
         if (c == &player) break;
@@ -708,6 +715,7 @@ static void action(Card *c, int id) {
     case NEXT:
         c->copiedReading = FALSE;
         c->page = (c->page + c->data->count + (id == NEXT ? 1 : -1)) % c->data->count;
+        if (c!=definition && c->data->count>1) note_word(&c->data->entries[c->page],FALSE);
         measure_entry(c);
         position(c);
         break;

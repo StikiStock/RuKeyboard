@@ -11,6 +11,10 @@ public static class KeyboardWindow {
     [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")]
+    public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
+    [DllImport("user32.dll")]
+    public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
+    [DllImport("user32.dll")]
     public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
 }
 '@
@@ -62,6 +66,42 @@ try {
     Remove-Item $ini
     Set-ItemProperty -Path $run -Name $name -Value 'other copy'
     Test-KeyboardClose $true 'other copy'
+    $app=Start-Process $exe -ArgumentList '/welcome' -PassThru
+    try {
+        $deadline=[DateTime]::UtcNow.AddSeconds(15)
+        do {
+            Start-Sleep -Milliseconds 100
+            $h=[KeyboardWindow]::FindWindow('#32770','Welcome to RuKeyboard')
+            if ([DateTime]::UtcNow -gt $deadline) { throw 'No welcome screen' }
+        } until ($h -and [KeyboardWindow]::IsWindowVisible($h))
+        function Click-Control([int]$id) {
+            $button=[KeyboardWindow]::GetDlgItem($h,$id)
+            if (!$button -or ![KeyboardWindow]::IsWindowVisible($button)) { throw "Invisible control $id" }
+            [void][KeyboardWindow]::SendMessage($button,0xf5,0,0)
+        }
+        [void][KeyboardWindow]::SendMessage([KeyboardWindow]::GetDlgItem($h,802),0x14e,1,0)
+        Click-Control 807
+        Click-Control 1
+        Click-Control 808
+        Click-Control 1
+        [void][KeyboardWindow]::SendMessage([KeyboardWindow]::GetDlgItem($h,803),0x14e,1,0)
+        Click-Control 1
+        Click-Control 811
+        Click-Control 812
+        [void][KeyboardWindow]::PostMessage($h,0x111,1,0)
+        Start-Sleep -Milliseconds 1000
+        if ([KeyboardWindow]::IsWindowVisible($h) -or $app.HasExited) { throw 'Setup did not finish' }
+        $contents=Get-Content -LiteralPath $ini -Raw
+        foreach ($setting in 'Language=1','Backend=1','Remember=1','Enabled=1') {
+            if (!$contents.Contains($setting)) { throw "Missing $setting in $contents" }
+        }
+        $window=[KeyboardWindow]::FindWindow('RuKeyboardTest.Floating.1',$name)
+        [void][KeyboardWindow]::PostMessage($window,0x16,1,0)
+        if (!$app.WaitForExit(5000)) { throw 'Setup shutdown failed' }
+    } finally {
+        if (!$app.HasExited) { $app.Kill() }
+        $app.Dispose()
+    }
 } finally {
     Remove-ItemProperty -Path $run -Name $name -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $dir.FullName -Recurse -Force

@@ -56,6 +56,7 @@ static BOOL register_key(int id, WORD k) {
 void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     mainWindow = h;
     profile = path;
+    words_init(path);
     lstrcpynW(defaultPath, exe, MAX_PATH);
     WCHAR *leaf = wcsrchr(defaultPath, L'\\');
     if (!leaf || leaf-defaultPath + 1 + ARRAYSIZE(L"RuKeyboard.dict") > MAX_PATH)
@@ -856,3 +857,5 @@ static void enter_text(enum Task requested) {
 void features_manual(void) {
     enter_text(MANUAL);
 }
+
+void vocabulary(HWND owner) { words_open(owner,active.display); }

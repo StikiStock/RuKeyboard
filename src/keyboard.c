@@ -9,6 +9,7 @@
 #include <shlobj.h>
 #include <wchar.h>
 #include "features.h"
+#include "speech.h"
 
 #define TRAY (WM_APP + 1)
 #define DEFAULT_KEY MAKEWORD('K', HOTKEYF_CONTROL | HOTKEYF_ALT)
@@ -380,10 +381,11 @@ static void choices(HWND h, int id, LPCWSTR name) {
     SendDlgItemMessageW(h, id, CB_ADDSTRING, 0, (LPARAM)name);
 }
 
+#include "downloads.h"
 static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 238, 222, 223, 224, 233, 225, 234, 235, 239},
-                                  {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237},
+                                  {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237, 240, 241},
                                   {300,301,302,303,304,305,306,308,309,310,311,312,313,314,315,316},
                                   {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
@@ -712,6 +714,12 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case 337:
             if (HIWORD(wp) == CBN_SELCHANGE) features_command(h, LOWORD(wp));
             return TRUE;
+        case 240:
+            downloads(h,SendDlgItemMessageW(h,313,CB_GETCURSEL,0,0)>0);
+            return TRUE;
+        case 241:
+            vocabulary(h);
+            return TRUE;
         case 303:
         case 323:
         case 324:
@@ -860,6 +868,7 @@ static void settings(void) {
     ShowWindow(dialog, SW_SHOW);
     SetForegroundWindow(dialog);
 }
+#include "welcome.h"
 static HHOOK physicalHook;
 static UINT shiftsHeld;
 static BOOL physicalWanted, hardwareShift, hardwareCaps, backHeld;
@@ -1064,6 +1073,9 @@ static void menu(void) {
     AppendMenuW(m, MF_STRING, 1, IsWindowVisible(mainWin) ? L"Hide keyboard" : L"Show keyboard");
     AppendMenuW(m, MF_STRING, 2, L"Settings…");
     features_menu(m);
+    AppendMenuW(m, MF_STRING, 11, L"Vocabulary…");
+    AppendMenuW(m, MF_STRING, 12, L"Downloads…");
+    AppendMenuW(m, MF_STRING | (dialog ? MF_GRAYED : 0), 13, L"Welcome setup…");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (options.hideOnClose ? MF_CHECKED : 0), 4,
                 L"Minimize to tray on close");
@@ -1088,6 +1100,9 @@ static void menu(void) {
         toggle();
     if (cmd == 2)
         settings();
+    if (cmd == 11) vocabulary(mainWin);
+    if (cmd == 12) downloads(mainWin,0);
+    if (cmd == 13) welcome();
     if (cmd == 9)
         features_manual();
     if (cmd == 10)
@@ -2438,6 +2453,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
         warn(mainWin, L"Could not enable Launch on startup. Check Settings > General.");
     if (lstrcmpiW(args, L"/tray") || !registered || !added)
         ShowWindow(mainWin, SW_SHOWNOACTIVATE);
+#ifndef RK_TEST
+    if (freshProfile && lstrcmpiW(args,L"/tray")) welcome();
+#else
+    if (!lstrcmpiW(args,L"/welcome")) welcome();
+#endif
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         if (dialog && captureKey(&msg))
