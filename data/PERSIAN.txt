@@ -31,3 +31,12 @@ Changes include filtering, spelling normalization, deduplication, reversing
 selected single-word glosses, and combining entries with Russian paradigms.
 Additional vocabulary, corrections and translated examples by RuKeyboard.
 Source and build tools https://github.com/StikiStock/RuKeyboard
+
+Additional vocabulary from English Wiktionary contributors, aligned by
+shared translation sense, word class and Russian spelling. The middle
+column in data/fa-aligned-*.tsv identifies the English source headword.
+https://en.wiktionary.org/wiki/ (append the source headword)
+https://kaikki.org/dictionary/rawdata.html
+English Wiktionary raw JSONL gzip SHA-256
+5ff2c072f8099f2d2ce484bd6957bf179f046d2ad37bc36555edf8bb84cb5291
+The alignment prioritizes Iranian Persian and excludes entries tagged Dari.

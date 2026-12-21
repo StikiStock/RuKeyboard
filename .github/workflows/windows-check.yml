@@ -2,7 +2,7 @@ name: Windows app, voices and dictionaries
 on:
   push:
     branches: [main]
-    paths: ['docs/releases/v1.8.1.md']
+    paths: ['docs/releases/v2.0.0.md']
   pull_request:
     paths:
       - 'src/**'
@@ -105,6 +105,11 @@ jobs:
           tests\speech.exe || exit /b 1
           zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests\cards.c src\russian.c src\phonetics.c -luser32 -lgdi32 -o tests\cards.exe || exit /b 1
           tests\cards.exe || exit /b 1
+      - name: Verify the settings dialog and upgrade behavior
+        shell: cmd
+        run: |
+          zig cc -Oz -DUNICODE -D_UNICODE tests/preferences.c src/selection.c src/speech.c src/external.c src/dictionary.c src/russian.c src/popup.c src/phonetics.c src/app.res -lole32 -loleaut32 -lgdi32 -luser32 -lshell32 -ladvapi32 -lcomctl32 -ldwmapi -lwinmm -o prefs.exe || exit /b 1
+          prefs.exe || exit /b 1
       - name: Check SAPI word events
         shell: cmd
         run: |
@@ -196,10 +201,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v1.8.1 >/dev/null 2>&1; then exit 0; fi
-          cp docs/releases/v1.8.1.md notes.md
+          if gh release view v2.0.0 >/dev/null 2>&1; then exit 0; fi
+          cp docs/releases/v2.0.0.md notes.md
           printf '\n### SHA-256\n\n```\n' >> notes.md
           cat checksums.txt >> notes.md
           printf '```\n' >> notes.md
-          gh release create v1.8.1 --target "$GITHUB_SHA" --title "RuKeyboard 1.8.1 — Copy transcriptions and improve Firefox selection" --notes-file notes.md RuKeyboard-windows-x64.zip RuKeyboard-dictionary.zip
-          gh release view v1.8.1 --json url,assets,tagName
+          gh release create v2.0.0 --target "$GITHUB_SHA" --title "RuKeyboard 2.0 — Offline neural voices and Persian RuHover" --notes-file notes.md RuKeyboard-*.zip checksums.txt
+          gh release view v2.0.0 --json url,assets,tagName

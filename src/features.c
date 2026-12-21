@@ -56,8 +56,11 @@ static BOOL register_key(int id, WORD k) {
 void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     mainWindow = h;
     profile = path;
-    wcscpy(defaultPath, exe);
-    wcscpy(wcsrchr(defaultPath, L'\\') + 1, L"RuKeyboard.dict");
+    lstrcpynW(defaultPath, exe, MAX_PATH);
+    WCHAR *leaf = wcsrchr(defaultPath, L'\\');
+    if (!leaf || leaf-defaultPath + 1 + ARRAYSIZE(L"RuKeyboard.dict") > MAX_PATH)
+        wcscpy(defaultPath, L".\\RuKeyboard.dict");
+    else wcscpy(leaf + 1, L"RuKeyboard.dict");
     wcscpy(faPath, defaultPath);
     WCHAR *name = wcsrchr(faPath, L'\\') + 1;
     if (name-faPath + ARRAYSIZE(L"RuKeyboard.fa.dict") <= MAX_PATH)
@@ -456,7 +459,8 @@ static void slider(HWND h, int id, int lo, int hi, int value) {
     SendDlgItemMessageW(h, id, TBM_SETPOS, TRUE, value);
 }
 static int selected(HWND h, int id) {
-    return max(0, (int)SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0));
+    int index = (int)SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0);
+    return index < 0 ? 0 : index;
 }
 static void choices3(HWND h, int id, int value, LPCWSTR a, LPCWSTR b, LPCWSTR c) {
     SendDlgItemMessageW(h, id, CB_RESETCONTENT, 0, 0);
@@ -473,8 +477,9 @@ static void select_pack(HWND h) {
 }
 static void engine_state(HWND h) {
     EnableWindow(GetDlgItem(h, 337), !editing.enabled);
-    EnableWindow(GetDlgItem(h, 322), !editing.enabled);
-    EnableWindow(GetDlgItem(h, 323), !editing.enabled);
+    BOOL sapi = !editing.enabled && (selected(h, 337) == WINDOWS_SAPI || neural.fallback);
+    EnableWindow(GetDlgItem(h, 322), sapi);
+    EnableWindow(GetDlgItem(h, 323), sapi);
     SetDlgItemTextW(h, 335, editing.enabled ? L"External..." : L"Advanced...");
 }
 void features_dialog(HWND h, BOOL reset) {
@@ -622,6 +627,7 @@ static INT_PTR CALLBACK advanced(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     return FALSE;
 }
 void features_command(HWND h, int id) {
+    if (id == 337) engine_state(h);
     if (id == 313 || id == 315 || id == 316) select_pack(h);
     if (id == 303)
         browse(h, 302, L"RuKeyboard dictionary\0*.dict\0");
@@ -753,7 +759,12 @@ void features_commit(void) {
     playback_closed();
     cancel(reader);
     cancel(speaker);
-    popup_settings(draft.enabled[0], draft.display);
+    // A pin owns a snapshot of its pack, so never re-label a different pack.
+    BOOL keep = draft.enabled[0] && active.display.language == draft.display.language &&
+                active.display.grammarLanguage == draft.display.grammarLanguage &&
+                active.display.exampleLanguage == draft.display.exampleLanguage &&
+                !wcscmp(active.file, draft.file) && !wcscmp(active.fa, draft.fa);
+    popup_settings(keep, draft.display);
     controller = FALSE;
     active = draft;
     for (int i = 0; i < 2; i++) {

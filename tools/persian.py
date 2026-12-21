@@ -2,6 +2,7 @@
 from collections import defaultdict
 import csv
 from pathlib import Path
+import re
 import struct
 import sys
 import dictionary as d
@@ -63,11 +64,18 @@ def load():
         examples.append(row)
         if row[0] == row[1]:
             core.setdefault(row[0].lower().replace('́', ''), row[6])
-    return wik, core, examples
+    aligned = defaultdict(list)
+    for path in sorted(DATA.glob('fa-aligned-*.tsv')):
+        pos = path.stem.split('-')[2]
+        for line in path.read_text(encoding="utf8").splitlines():
+            word, en, fa = line.split('\t')
+            if d.accent(word) and not word.endswith('-'):
+                aligned[word,pos].append((en,fa))
+    return wik, core, examples, aligned
 
 
 def build(root, dest):
-    wik, core, examples = load()
+    wik, core, examples, aligned = load()
     readings = defaultdict(set)
     for kind in d.HASHES:
         with (root / (kind+'.csv')).open(encoding='utf8') as f:
@@ -76,7 +84,7 @@ def build(root, dest):
                 readings[lemma.replace('́',''),kind].add(lemma)
     special = {'за́мок':'قلعه، قصر', 'замо́к':'قفل', 'му́ка':'عذاب، رنج', 'мука́':'آرد',
                'писа́ть':'نوشتن', 'пи́сать':'ادرار کردن'}
-    def translate(lemma, grammar):
+    def translate(lemma, grammar, gloss):
         bare = lemma.replace('́','')
         kind, pos = {'Noun':('nouns','noun'), 'Verb':('verbs','verb'),
                      'Adjective':('adjectives','adj')}.get(grammar.split(' · ')[0], ('others','adv'))
@@ -88,9 +96,17 @@ def build(root, dest):
             return 'وجود دارد، هست'
         if bare.lower() in core:
             return core[bare.lower()]
+        # Align the spelling, part of speech and English gloss when available.
+        candidates = aligned.get((lemma, pos), [])
+        senses = {s.strip().removeprefix('to ') for s in re.split('[,;]', gloss.lower())}
+        matched = [fa for en, fa in candidates if en.lower() in senses]
+        if matched:
+            return '، '.join(matched)
         if len(readings[bare,kind]) > 1:
             return ''
-        return wik.get((bare, pos), '')
+        if (bare, pos) in wik:
+            return wik[bare, pos]
+        return '، '.join(fa for _, fa in candidates)
 
     # Keep case distinctions. Attach an example to just one compatible reading.
     records = set()
@@ -98,7 +114,11 @@ def build(root, dest):
     for form, lemma, gloss, grammar in d.imported(root):
         if (d.key(form), d.key(lemma)) in overrides or form == 'мне':
             continue
-        fa = translate(lemma,grammar)
+        if (form == 'бу́дет' and lemma == form) or (form == 'извини́те' and lemma == form):
+            continue
+        fa = translate(lemma, grammar, gloss)
+        if form == 'есть' and lemma == 'быть':
+            fa = 'هست، وجود دارد'
         records.add((d.key(form),form,lemma,gloss,grammar,'','',fa,grammar_fa(grammar),''))
     for r in d.STARTER:
         if any(x[:2] == r[:2] for x in examples):
@@ -134,6 +154,14 @@ def build(root, dest):
               'verb':('Verb','فعل'), 'name':('Proper noun','اسم خاص'), 'prep':('Preposition','حرف اضافه'),
               'pron':('Pronoun','ضمیر'), 'intj':('Interjection','صوت'), 'conj':('Conjunction','حرف ربط'),
               'num':('Numeral','عدد'), 'particle':('Particle','ادات')}
+    for (word, pos), pairs in aligned.items():
+        key = d.key(word)
+        if key not in keys:
+            en, label = labels[pos]
+            meanings, translations = zip(*pairs)
+            fa = core.get(word.lower().replace('́', ''), '، '.join(translations))
+            records.add((key,word,word,', '.join(meanings),en,'','',fa,label,''))
+    keys.update(r[0] for r in records)
     for (word, pos), fa in wik.items():
         key = d.key(word)
         if key not in keys and d.accent(word):
@@ -142,7 +170,11 @@ def build(root, dest):
     for word, fa in core.items():
         if d.key(word) not in keys and not any(w.lower() == word for w, _ in wik):
             records.add((d.key(word),word,word,'','','','',fa,'',''))
-    records = sorted(r for r in records if all(len(x)<512 and '\0' not in x for x in r))
+    # Keep search keys ordered. Within a key prefer curated examples, then
+    # translated headwords to rare inflections (уро́к before у́рок).
+    def order(r):
+        return r[0], not r[7], not r[5], r[1] != r[2], r
+    records = sorted((r for r in records if all(len(x)<512 and '\0' not in x for x in r)), key=order)
     pool, offsets = bytearray(), {}
     def offset(x):
         if x not in offsets:

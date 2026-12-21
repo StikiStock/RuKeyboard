@@ -10,7 +10,7 @@ Settings
 Click the gear or right-click the tray icon and choose Settings. Preview
 changes, then Save to keep them or Cancel to revert. Hide and show the
 keyboard without losing the open dialog or pending edits. Exit discards
-unsaved changes. Reset defaults is a preview until you click Save.
+unsaved changes. Reset all to defaults is a preview until you click Save.
 
 Settings saves through a temporary copy beside the INI. If another program
 has locked the settings file, close it and click Save again. If the folder
@@ -65,7 +65,7 @@ Once a layout exists, Edit custom opens it from any preset.
   restores the original arrangement and selection.
 
 Switching layouts or resetting defaults keeps the custom arrangement.
-Reset defaults selects Standard. If the stored arrangement is unreadable,
+Reset all to defaults selects Standard. If the stored arrangement is unreadable,
 RuKeyboard warns you and avoids using it. Back up the INI before replacing
 it. A newer layout may not be recognized by older builds.
 
@@ -122,16 +122,26 @@ Windows UI Automation. If selection fails, use Enter Russian text from the
 tray menu after enabling a learning tool.
 
 - Settings > Dictionary > Enable RuHover. Save and press Ctrl+Alt+D to look
-  up a selection. Extract RuKeyboard.dict from the separate dictionary ZIP
-  beside RuKeyboard.exe. Choose Browse to select an existing dictionary.
+  up a selection. Extract a separate dictionary ZIP beside RuKeyboard.exe.
+  Choose English for RuKeyboard.dict. For RuKeyboard.fa.dict choose فارسی
+  or فارسی + English. The Persian pack includes English meanings too.
+  Turn off English fallback for Persian-only meanings. Missing entries
+  and incorrect automatic matches are possible. Copy فارسی copies just
+  the Persian meaning. Grammar and examples can follow the dictionary
+  or have their own language. Browse selects a pack in another folder.
   In Telegram, copy first. If prompted, paste the text and choose Look up
-  or Speak. The speech bar follows words on supported SAPI voices.
-  Show phonetic transcription adds an approximate reading below the word.
+  or Speak. The speech bar follows words with Tiny-Voca and supported SAPI voices.
+  Show transcription adds an approximate reading below the word.
   Copy [ ] copies just that reading, including brackets and stress.
-  Spoken text omits written stress marks. The voice chooses the stress.
+  Tiny-Voca uses the stress of the selected reading. SAPI chooses its own.
   Try друзьями or замок. Pin cards to compare words.
-- Settings > Speech > Refresh. Choose an installed Russian SAPI voice and
-  press Test. Enable RuSpeak and save. Ctrl+Alt+S reads a selection. Press
+- Settings > Speech. Tiny-Voca (female) is the default. Choose female,
+  male or Windows SAPI and press Test. The standard ZIP includes the
+  TinyVoca folder. Lite users can add RuKeyboard-voices.zip or use an
+  installed Russian SAPI voice. Refresh lists installed SAPI voices.
+  Advanced controls contextual stress, pitch and fallback to SAPI.
+  The first request loads the model locally. Changing speed may repeat
+  a word. Enable RuSpeak and save. Ctrl+Alt+S reads a selection. Press
   again to stop. Adjust speed, volume, repetition and pauses in Speech.
   Slower and Faster save your preference. Click the speed to reset it.
   Some drivers require Replay for a speed change. Pin keeps the bar open
@@ -154,8 +164,9 @@ Settings > General shows the installed version. View latest release opens
 the official GitHub release page in your default browser. Compare the
 versions there. RuKeyboard does not check automatically or download files.
 
-For RuKeyboard 1.4.0, exit from the tray and replace only RuKeyboard.exe.
-Keep RuKeyboard.ini. Keep your existing RuKeyboard.dict.
+Exit from the tray and extract the entire app ZIP, including the TinyVoca
+folder in the standard edition. Keep RuKeyboard.ini and existing dictionary
+files. A saved named SAPI voice or enabled external override is preserved.
 
 For older RussianKeyboard installations, follow these steps.
 Choose Exit from the old tray icon. Extract RuKeyboard.exe into the same
@@ -249,7 +260,7 @@ Rebuild on Windows
 3. The script compiles app.rc with the manifest, icons and embedded font, then compiles
    the C modules and links src\RuKeyboard.exe. Keep the source in UTF-8.
    The first build can take several minutes while Zig populates its cache.
-   Only the EXE is needed on the destination computer.
+   For Tiny-Voca, extract the voice pack next to the EXE.
 
 For an isolated development build, run build.cmd test. RuKeyboardTest.exe
 uses RuKeyboardTest.ini, a separate startup value and a separate instance

@@ -1,6 +1,7 @@
 """Private offline RuSpeak worker. No files or network calls for selected text."""
 import difflib
 import functools
+import os
 from pathlib import Path
 import queue
 import re
@@ -151,6 +152,9 @@ class Worker:
         normalized = " ".join(m.group() for m in matches)
         cursor = 0
         for sentence in split_sentences(normalized):
+            # The splitter drops fragments consisting only of punctuation.
+            while cursor < len(matches) and matches[cursor].group() != sentence.split(" ", 1)[0]:
+                cursor += 1
             size = len(sentence.split(" "))
             start, end = matches[cursor].start(), matches[cursor+size-1].end()
             yield from self.chunks(text[start:end], opts, units(plain(text[:start])))
@@ -160,9 +164,19 @@ class Worker:
 def main():
     # Keep weights warm between requests. Exit on parent EOF or after 2 idle minutes.
     inbox = queue.Queue(1)
+    def read_bytes(size):
+        # A daemon blocked in BufferedReader.read would hold its lock on idle exit.
+        data = bytearray()
+        while len(data) < size:
+            part = os.read(sys.stdin.fileno(), size - len(data))
+            if not part:
+                break
+            data.extend(part)
+        return data
+
     def read():
         while True:
-            header = sys.stdin.buffer.read(8)
+            header = read_bytes(8)
             if len(header) != 8:
                 inbox.put(None)
                 return
@@ -170,11 +184,12 @@ def main():
             if not 0 < size <= 32768 or voice > 1 or not 50 <= speed <= 200 or full > 1:
                 inbox.put(None)
                 return
-            data = sys.stdin.buffer.read(size)
+            data = read_bytes(size)
             if len(data) != size:
                 inbox.put(None)
                 return
             inbox.put((data.decode("utf8"), (voice, speed/100, pitch, full)))
+            del data
 
     threading.Thread(target=read, daemon=True).start()
     worker = Worker(Path(__file__).resolve().parent / "model")
@@ -193,6 +208,7 @@ def main():
                     out.write(MARK.pack(*mark))
                 out.write(pcm)
                 out.flush()
+            del request
             out.write(HEADER.pack(0, 0))
             out.flush()
         except Exception:

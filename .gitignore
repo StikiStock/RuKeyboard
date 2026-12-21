@@ -5,3 +5,7 @@
 /openrussian/
 /tests/*.exe
 __pycache__/
+/TinyVoca/
+/src/TinyVoca/
+/downloads/
+/persian/
