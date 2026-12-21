@@ -1,6 +1,7 @@
 # Exercise the exact embedded installer with a local substitute for HTTP.
 $ErrorActionPreference='Stop'
 $script=Get-Content -Raw -LiteralPath "$PSScriptRoot\..\src\packs.ps1"
+$script=$script.Replace('if ($_.Exception.Message -eq ''cancel'')', '[Console]::Error.WriteLine($_.ToString() + $_.ScriptStackTrace); if ($_.Exception.Message -eq ''cancel'')')
 if ($script.Contains('"')) { throw 'Unsafe command quoting' }
 $dir=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
 try {
@@ -30,6 +31,7 @@ function FetchPack($client,$url,$out,$limit) {
 '@
     $script=$script.Replace('function InstallPack',($mock + [Environment]::NewLine + 'function InstallPack'))
     function Run-Pack([int]$index,[int]$check,[int]$expected) {
+        Write-Host "Testing pack $index check=$check expected=$expected"
         $psi=New-Object Diagnostics.ProcessStartInfo
         $psi.FileName="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
         $psi.WorkingDirectory=$dir.FullName

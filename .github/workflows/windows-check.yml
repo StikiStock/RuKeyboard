@@ -17,6 +17,16 @@ permissions:
   contents: read
 
 jobs:
+  downloads:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check pack installs, reinstallation and checksum rejection
+        shell: pwsh
+        run: ./tests/packs.ps1
   windows:
     runs-on: windows-2022
     timeout-minutes: 20
@@ -115,9 +125,6 @@ jobs:
         run: |
           zig cc tests/word-events.c -lole32 -o word-events.exe || exit /b 1
           word-events.exe || exit /b 1
-      - name: Check pack installs, reinstallation and checksum rejection
-        shell: pwsh
-        run: ./tests/packs.ps1
       - name: Launch and close test keyboard
         shell: pwsh
         run: ./tests/windows-smoke.ps1
@@ -143,7 +150,7 @@ jobs:
           retention-days: 7
 
   package:
-    needs: windows
+    needs: [windows, downloads]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
