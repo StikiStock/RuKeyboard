@@ -127,6 +127,7 @@ tray menu after enabling a learning tool.
   In Telegram, copy first. If prompted, paste the text and choose Look up
   or Speak. The speech bar follows words on supported SAPI voices.
   Show phonetic transcription adds an approximate reading below the word.
+  Copy [ ] copies just that reading, including brackets and stress.
   Spoken text omits written stress marks. The voice chooses the stress.
   Try друзьями or замок. Pin cards to compare words.
 - Settings > Speech > Refresh. Choose an installed Russian SAPI voice and

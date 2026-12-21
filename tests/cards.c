@@ -7,6 +7,21 @@
 #include <windows.h>
 static int escapeDown;
 #define GetAsyncKeyState(key) ((key) == VK_ESCAPE && escapeDown ? 0x8000 : 0)
+// Inspect the exact Unicode payload without touching the desktop clipboard.
+static WCHAR copied[3200];
+static HANDLE capture_text(UINT format, HANDLE data) {
+    assert(format == CF_UNICODETEXT);
+    LPCWSTR text = GlobalLock(data);
+    assert(text && wcslen(text) < ARRAYSIZE(copied));
+    wcscpy(copied, text);
+    GlobalUnlock(data);
+    GlobalFree(data);
+    return (HANDLE)1;
+}
+#define OpenClipboard(owner) TRUE
+#define EmptyClipboard() TRUE
+#define SetClipboardData(format, data) capture_text(format, data)
+#define CloseClipboard() ((void)0)
 #include "../src/popup.c"
 
 static int pauses, stops, replays, speed;
@@ -86,6 +101,23 @@ int main(void) {
     check_snap();
     word(TRUE);
     Card *first = lookups;
+    assert(IsRectEmpty(&first->button[COPY_TRANSCRIPTION]));
+    first->options.transcription = TRUE;
+    first->options.stress = FALSE;
+    measure_entry(first);
+    position(first);
+    press_button(first, COPY_TRANSCRIPTION);
+    assert(!wcscmp(copied, L"[друз’й’а́м’и]") && first->copiedReading);
+    SendMessageW(first->h, WM_TIMER, 5, 0);
+    assert(!first->copiedReading);
+    press_button(first, COPY);
+    assert(wcsstr(copied, L"друзьями") && wcsstr(copied, L"friend") && !wcschr(copied, L'['));
+    first->options.transcription = FALSE;
+    first->options.stress = TRUE;
+    measure_entry(first);
+    position(first);
+    UpdateWindow(first->h);
+    assert(IsRectEmpty(&first->button[COPY_TRANSCRIPTION]));
     RECT before, after;
     GetWindowRect(first->h, &before);
     RECT button = first->button[DETAILS];
