@@ -72,3 +72,32 @@ Audio and copied dictionary text still use the original fields.
 Run the portable regression suite from the repository root with
 `cc -std=c11 -Wall -Wextra src/phonetics.c tests/phonetics.c -o phonetics-test`
 and `./phonetics-test`.
+
+## Russian to Persian
+
+With the same pinned OpenRussian checkout, run the following command at the repository root.
+
+```bat
+python tools/persian.py openrussian src/RuKeyboard.fa.dict
+```
+
+The build uses the checked-in Persian sources and needs no online translation service.
+Distribute the file with [PERSIAN.txt](PERSIAN.txt) and the OpenRussian license.
+The English pack remains compatible. Each language has its own saved pack path.
+
+- `fa-core.txt` and `fa-examples.tsv` supply learner vocabulary and examples.
+- `fa-wiktionary.tsv` contains Russian Wiktionary translations prepared by `tools/extract_fa.py`.
+- `fa-aligned-*.tsv` contains additional candidates from `tools/align_fa.py`, which pairs Russian and Persian translations within an English Wiktionary sense. These automatic matches can be ambiguous. Check the source sense before editing.
+
+The first edition has Persian glosses on 190,354 of 786,071 analyses, covering
+19,148 distinct lemma strings and 139,313 normalized search keys. The counts
+include inflections and variant readings. They do not predict coverage in prose.
+
+### File format v2
+
+`RUKDICT2` uses the v1 header layout and ten offsets per row. The three
+additional columns are Persian gloss, grammar and example translation.
+Rows are ordered by normalized key and prioritize translations, example
+sentences and headwords within each group. Explicit stress selects matching
+readings. A missing translation is an empty field. In Persian mode,
+turning off English fallback shows a missing-translation message instead.

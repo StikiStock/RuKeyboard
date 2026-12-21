@@ -6,8 +6,12 @@ typedef struct {
     LPCWSTR name;
     COLORREF base, ink, line, hover, selected, accent;
 } Palette;
+enum { LANG_EN, LANG_FA, LANG_BOTH };
+enum { FOLLOW_LANGUAGE, FORCE_EN, FORCE_FA };
 typedef struct {
     BOOL stress, grammar, examples, pinned, pronounce, transcription;
+    int language, grammarLanguage, exampleLanguage;
+    BOOL fallback;
 } Display;
 const Palette *palette(void);
 UINT window_dpi(HWND h);
@@ -42,3 +46,7 @@ void popup_settings(BOOL enabled, Display settings);
 void popup_player(LPCWSTR text, PlayerState state, int pass, int total);
 
 void popup_word(LPCWSTR text, UINT offset, UINT length);
+void popup_neural(BOOL enabled);
+#define OPEN_WORDS (WM_APP + 43)
+void words_init(HWND owner,LPCWSTR path);
+void words_open(HWND owner, Display d);

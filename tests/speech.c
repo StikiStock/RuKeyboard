@@ -145,6 +145,14 @@ int main(void) {
             assert(!ok && state == SPAS_STOP && purges == 1 && !resumes);
         }
     }
+    if (!tiny_available()) {
+        ResetEvent(cancel);
+        ZeroMemory(&progress, sizeof(progress));
+        config.backend = TINY_FEMALE;
+        config.fallback = FALSE;
+        LPCWSTR problem = speech_run(&config, L"Привет", cancel, NULL, &progress);
+        assert(problem && wcsstr(problem, L"TinyVoca") && !progress.pass);
+    }
     CloseHandle(cancel);
     puts("Simulated speech controls passed.");
     return 0;

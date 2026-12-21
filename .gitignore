@@ -5,3 +5,13 @@
 /openrussian/
 /tests/*.exe
 __pycache__/
+/TinyVoca/
+/src/TinyVoca/
+/downloads/
+/persian/
+*.ini.words
+/src/*.dict.licenses/
+/src/*.dict.sha256
+/src/TinyVoca.sha256
+/src/.rk-*/
+/src/rkpack-*.progress*

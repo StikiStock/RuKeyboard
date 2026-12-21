@@ -9,25 +9,29 @@
 typedef struct {
     int enabled[2];
     WORD key[2];
-    WCHAR file[MAX_PATH];
+    WCHAR file[MAX_PATH], fa[MAX_PATH];
     Display display;
     Speech speech;
     BOOL controller, fullText;
 } Preferences;
 static Preferences active, draft;
 static Engine editing, approved;
+static Speech neural;
+static WCHAR editedFiles[2][MAX_PATH];
+static int fileIndex;
 static HWND mainWindow;
 static LPCWSTR profile;
-static WCHAR defaultPath[MAX_PATH];
+static WCHAR defaultPath[MAX_PATH], faPath[MAX_PATH];
 static int bound[2], pending[2];
 static LPCWSTR section[] = {L"Dictionary", L"Speech"};
 #define HOT(k) MAKEWORD(k, HOTKEYF_CONTROL | HOTKEYF_ALT)
 static Preferences defaults(void) {
     Preferences p = {.key = {HOT('D'), HOT('S')},
-                     .display = {TRUE, TRUE, TRUE, FALSE, TRUE, TRUE},
-                     .speech = {.engine = {.hz = 22050}, .volume = 80, .pause = 1500, .repeats = 1},
+                     .display = {TRUE, TRUE, TRUE, FALSE, TRUE, TRUE, .fallback = TRUE},
+                     .speech = {.engine = {.hz = 22050}, .volume = 100, .context = TRUE, .fallback = TRUE, .pause = 1500, .repeats = 1},
                      .controller = TRUE, .fullText = TRUE};
     wcscpy(p.file, defaultPath);
+    wcscpy(p.fa, faPath);
     return p;
 }
 static int read_value(int i, LPCWSTR key, int def, int low, int high) {
@@ -52,8 +56,17 @@ static BOOL register_key(int id, WORD k) {
 void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     mainWindow = h;
     profile = path;
-    wcscpy(defaultPath, exe);
-    wcscpy(wcsrchr(defaultPath, L'\\') + 1, L"RuKeyboard.dict");
+    words_init(h,path);
+    lstrcpynW(defaultPath, exe, MAX_PATH);
+    WCHAR *leaf = wcsrchr(defaultPath, L'\\');
+    if (!leaf || leaf-defaultPath + 1 + ARRAYSIZE(L"RuKeyboard.dict") > MAX_PATH)
+        wcscpy(defaultPath, L".\\RuKeyboard.dict");
+    else wcscpy(leaf + 1, L"RuKeyboard.dict");
+    wcscpy(faPath, defaultPath);
+    WCHAR *name = wcsrchr(faPath, L'\\') + 1;
+    if (name-faPath + ARRAYSIZE(L"RuKeyboard.fa.dict") <= MAX_PATH)
+        wcscpy(name, L"RuKeyboard.fa.dict");
+    else faPath[0] = 0;
     active = defaults();
     for (int i = 0; i < 2; i++) {
         active.enabled[i] = read_value(i, L"Enabled", 0, 0, 1);
@@ -78,10 +91,20 @@ void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     GetPrivateProfileStringW(section[0], L"File", defaultPath, active.file, MAX_PATH, profile);
     if (!*active.file || !lstrcmpiW(active.file, L"RuKeyboard.dict"))
         wcscpy(active.file, defaultPath);
+    GetPrivateProfileStringW(section[0], L"PersianFile", faPath, active.fa, MAX_PATH, profile);
+    if (!*active.fa || !lstrcmpiW(active.fa, L"RuKeyboard.fa.dict")) wcscpy(active.fa, faPath);
+    d->language = read_value(0, L"Language", LANG_EN, LANG_EN, LANG_BOTH);
+    d->fallback = read_value(0, L"EnglishFallback", TRUE, 0, 1);
+    d->grammarLanguage = read_value(0, L"GrammarLanguage", FOLLOW_LANGUAGE, 0, FORCE_FA);
+    d->exampleLanguage = read_value(0, L"ExampleLanguage", FOLLOW_LANGUAGE, 0, FORCE_FA);
     Speech *s = &active.speech;
     GetPrivateProfileStringW(section[1], L"Voice", L"", s->voice.name, 128, profile);
     if (!wcsncmp(s->voice.name, L"Silero - ", 9) || !wcscmp(s->voice.name, L"Piper - Denis"))
         s->voice.name[0] = 0;
+    s->backend = read_value(1, L"Backend", *s->voice.name ? WINDOWS_SAPI : TINY_FEMALE, 0, WINDOWS_SAPI);
+    s->pitch = read_value(1, L"Pitch", 0, -6, 6);
+    s->context = read_value(1, L"Context", TRUE, 0, 1);
+    s->fallback = read_value(1, L"SapiFallback", TRUE, 0, 1);
     Engine *e = &s->engine;
     e->enabled = read_value(1, L"External", 0, 0, 1);
     e->hz = read_value(1, L"SampleRate", 22050, 8000, 96000);
@@ -92,7 +115,7 @@ void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     if (*args == L':')
         wcscpy(e->args, args + 1);
     s->rate = read_value(1, L"Rate", 0, -10, 10);
-    s->volume = read_value(1, L"Volume", 80, 0, 100);
+    s->volume = read_value(1, L"Volume", 100, 0, 100);
     s->repeats = read_value(1, L"RepeatCount", 1, 1, 20);
     s->pause = read_value(1, L"PauseMs", 1500, 0, 60000);
     active.fullText = read_value(1, L"FullText", 1, 0, 1);
@@ -107,6 +130,7 @@ typedef struct {
     DWORD started;
     Preferences prefs;
     Selection selection;
+    WCHAR plain[TEXT_LIMIT + 1];
     Results *data;
     VoiceList voices;
     SpeechProgress progress;
@@ -152,8 +176,18 @@ static DWORD WINAPI run(void *param) {
         if (!job->error && job->task != READ &&
             WaitForSingleObject(job->cancel, 0) == WAIT_TIMEOUT) {
             job->data = calloc(1, sizeof(Results));
-            job->error = job->data ? dictionary_lookup(job->prefs.file, s->text, job->data)
-                                   : L"Out of memory.";
+            Display *d = &job->prefs.display;
+            BOOL useFA = d->language != LANG_EN || d->grammarLanguage == FORCE_FA ||
+                         d->exampleLanguage == FORCE_FA;
+            LPCWSTR file = useFA ? job->prefs.fa : job->prefs.file;
+            if (!useFA && !lstrcmpiW(file, defaultPath) &&
+                GetFileAttributesW(file) == INVALID_FILE_ATTRIBUTES &&
+                GetFileAttributesW(job->prefs.fa) != INVALID_FILE_ATTRIBUTES)
+                file = job->prefs.fa;
+            job->error = job->data ? dictionary_lookup(file, s->text, job->data) : L"Out of memory.";
+            if (useFA && job->data && ((!job->error && !job->data->multilingual) ||
+                GetFileAttributesW(file) == INVALID_FILE_ATTRIBUTES))
+                job->error = L"Choose RuKeyboard.fa.dict in Dictionary settings to use Persian.";
         }
     } else
         job->error = speech_run(&job->prefs.speech, s->text, job->cancel,
@@ -182,6 +216,8 @@ static void start(enum Task task, LPCWSTR text, Preferences prefs) {
         popup_message(L"Still busy. Try again shortly.");
         return;
     }
+    // A voice preview must never silently demonstrate the fallback voice.
+    if (task == TEST) prefs.speech.fallback = FALSE;
     Engine *e = &prefs.speech.engine;
     if ((task == PLAY || task == TEST) && e->enabled &&
         (!approved.enabled || wcscmp(approved.exe, e->exe) || wcscmp(approved.args, e->args))) {
@@ -206,8 +242,10 @@ static void start(enum Task task, LPCWSTR text, Preferences prefs) {
         lstrcpynW(j->selection.text, text, TEXT_LIMIT + 1);
     else if (slot == &reader)
         selection_snapshot(&j->selection);
-    if (task == PLAY)
-        prepare_speech_text(j->selection.text);
+    if (task == PLAY) {
+        wcscpy(j->plain, j->selection.text);
+        prepare_speech_text(j->plain);
+    }
     j->cancel = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (j->cancel)
         j->thread = CreateThread(NULL, 0, run, j, 0, NULL);
@@ -233,7 +271,7 @@ static void update_player(Job *j) {
     DWORD range = InterlockedCompareExchange(&j->progress.word, 0, 0);
     popup_deferred(InterlockedCompareExchange(&j->progress.deferred, 0, 0));
     // The worker owns the final word, including any progress during Pausing.
-    popup_word(j->selection.text, LOWORD(range), HIWORD(range));
+    popup_word(j->plain, LOWORD(range), HIWORD(range));
 }
 static void play_pending(void) {
     if (speaker || !pendingSeek.text[0])
@@ -323,7 +361,7 @@ static void voices(HWND h, VoiceList *list) {
     if (SendDlgItemMessageW(h, 322, CB_GETCURSEL, 0, 0) > 0)
         GetDlgItemTextW(h, 322, old, 128);
     SendDlgItemMessageW(h, 322, CB_RESETCONTENT, 0, 0);
-    add_voice(h, L"Automatic (Russian)");
+    add_voice(h, L"SAPI voice — Automatic");
     int selected = 0;
     for (int i = 0; i < list->count; i++) {
         add_voice(h, list->items[i].name);
@@ -341,6 +379,7 @@ static void read_aloud(LPCWSTR text) {
         playback_stop();
         return;
     }
+    popup_neural(!active.speech.engine.enabled && active.speech.backend != WINDOWS_SAPI && tiny_available());
     controller = active.controller;
     if (controller)
         popup_options(active.fullText, active.speech.rate);
@@ -422,20 +461,51 @@ static void slider(HWND h, int id, int lo, int hi, int value) {
     SendDlgItemMessageW(h, id, TBM_SETRANGE, TRUE, MAKELPARAM(lo, hi));
     SendDlgItemMessageW(h, id, TBM_SETPOS, TRUE, value);
 }
+static int selected(HWND h, int id) {
+    int index = (int)SendDlgItemMessageW(h, id, CB_GETCURSEL, 0, 0);
+    return index < 0 ? 0 : index;
+}
+static void choices3(HWND h, int id, int value, LPCWSTR a, LPCWSTR b, LPCWSTR c) {
+    SendDlgItemMessageW(h, id, CB_RESETCONTENT, 0, 0);
+    SendDlgItemMessageW(h, id, CB_ADDSTRING, 0, (LPARAM)a);
+    SendDlgItemMessageW(h, id, CB_ADDSTRING, 0, (LPARAM)b);
+    SendDlgItemMessageW(h, id, CB_ADDSTRING, 0, (LPARAM)c);
+    SendDlgItemMessageW(h, id, CB_SETCURSEL, value, 0);
+}
+static void select_pack(HWND h) {
+    GetDlgItemTextW(h, 302, editedFiles[fileIndex], MAX_PATH);
+    fileIndex = selected(h, 313) != LANG_EN || selected(h, 315) == FORCE_FA || selected(h, 316) == FORCE_FA;
+    SetDlgItemTextW(h, 302, editedFiles[fileIndex]);
+    EnableWindow(GetDlgItem(h, 314), selected(h, 313) == LANG_FA);
+}
 static void engine_state(HWND h) {
-    EnableWindow(GetDlgItem(h, 322), !editing.enabled);
-    EnableWindow(GetDlgItem(h, 323), !editing.enabled);
+    EnableWindow(GetDlgItem(h, 337), !editing.enabled);
+    BOOL sapi = !editing.enabled && (selected(h, 337) == WINDOWS_SAPI || neural.fallback);
+    EnableWindow(GetDlgItem(h, 322), sapi);
+    EnableWindow(GetDlgItem(h, 323), sapi);
     SetDlgItemTextW(h, 335, editing.enabled ? L"External..." : L"Advanced...");
 }
 void features_dialog(HWND h, BOOL reset) {
     Preferences p = reset ? defaults() : active;
+    neural = p.speech;
     editing = p.speech.engine;
+    BOOL ready = tiny_available();
+    choices3(h, 337, p.speech.backend,
+        ready ? L"Tiny-Voca — Female" : L"Tiny-Voca — Female (missing)",
+        ready ? L"Tiny-Voca — Male" : L"Tiny-Voca — Male (missing)", L"Windows SAPI");
+    choices3(h, 313, p.display.language, L"English", L"فارسی", L"فارسی + English");
+    choices3(h, 315, p.display.grammarLanguage, L"Follow dictionary", L"English", L"فارسی");
+    choices3(h, 316, p.display.exampleLanguage, L"Follow dictionary", L"English", L"فارسی");
+    CheckDlgButton(h, 314, p.display.fallback);
+    wcscpy(editedFiles[1], p.fa);
+    fileIndex = 0;
     engine_state(h);
     CheckDlgButton(h, 300, p.enabled[0]);
     CheckDlgButton(h, 320, p.enabled[1]);
     SendDlgItemMessageW(h, 301, HKM_SETHOTKEY, p.key[0], 0);
     SendDlgItemMessageW(h, 321, HKM_SETHOTKEY, p.key[1], 0);
     SetDlgItemTextW(h, 302, p.file);
+    select_pack(h);
     SendDlgItemMessageW(h, 302, EM_SETLIMITTEXT, MAX_PATH - 1, 0);
     CheckDlgButton(h, 304, p.display.stress);
     CheckDlgButton(h, 312, p.display.transcription);
@@ -444,7 +514,7 @@ void features_dialog(HWND h, BOOL reset) {
     CheckDlgButton(h, 308, p.display.pinned);
     CheckDlgButton(h, 309, p.display.pronounce);
     SendDlgItemMessageW(h, 322, CB_RESETCONTENT, 0, 0);
-    add_voice(h, L"Automatic (Russian)");
+    add_voice(h, L"SAPI voice — Automatic");
     if (*p.speech.voice.name)
         add_voice(h, p.speech.voice.name);
     SendDlgItemMessageW(h, 322, CB_SETCURSEL, !!*p.speech.voice.name, 0);
@@ -462,14 +532,24 @@ static BOOL read_dialog(HWND h) {
     draft.enabled[1] = IsDlgButtonChecked(h, 320);
     draft.key[0] = SendDlgItemMessageW(h, 301, HKM_GETHOTKEY, 0, 0);
     draft.key[1] = SendDlgItemMessageW(h, 321, HKM_GETHOTKEY, 0, 0);
-    GetDlgItemTextW(h, 302, draft.file, MAX_PATH);
+    select_pack(h);
+    wcscpy(draft.file, editedFiles[0]);
+    wcscpy(draft.fa, *editedFiles[1] ? editedFiles[1] : faPath);
     if (!*draft.file)
         wcscpy(draft.file, defaultPath);
     draft.display = (Display){IsDlgButtonChecked(h, 304), IsDlgButtonChecked(h, 305),
                               IsDlgButtonChecked(h, 306),
                               IsDlgButtonChecked(h, 308), IsDlgButtonChecked(h, 309),
                               IsDlgButtonChecked(h, 312)};
+    draft.display.language = selected(h, 313);
+    draft.display.fallback = IsDlgButtonChecked(h, 314);
+    draft.display.grammarLanguage = selected(h, 315);
+    draft.display.exampleLanguage = selected(h, 316);
     Speech *s = &draft.speech;
+    s->backend = selected(h, 337);
+    s->pitch = neural.pitch;
+    s->context = neural.context;
+    s->fallback = neural.fallback;
     s->engine = editing;
     s->voice.name[0] = 0;
     if (SendDlgItemMessageW(h, 322, CB_GETCURSEL, 0, 0) > 0)
@@ -509,6 +589,9 @@ static void browse(HWND h, int field, LPCWSTR filter) {
 static INT_PTR CALLBACK advanced(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_INITDIALOG) {
         CheckDlgButton(h, 401, editing.enabled);
+        CheckDlgButton(h, 410, neural.context);
+        CheckDlgButton(h, 411, neural.fallback);
+        slider(h, 413, -6, 6, neural.pitch);
         SendDlgItemMessageW(h, 402, EM_SETLIMITTEXT, MAX_PATH - 1, 0);
         SendDlgItemMessageW(h, 404, EM_SETLIMITTEXT, ARRAYSIZE(editing.args) - 1, 0);
         SetDlgItemTextW(h, 402, editing.exe);
@@ -533,6 +616,9 @@ static INT_PTR CALLBACK advanced(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                         L"Advanced speech", MB_ICONWARNING);
             return TRUE;
         }
+        neural.context = IsDlgButtonChecked(h, 410);
+        neural.fallback = IsDlgButtonChecked(h, 411);
+        neural.pitch = SendDlgItemMessageW(h, 413, TBM_GETPOS, 0, 0);
         editing = e;
         EndDialog(h, IDOK);
         return TRUE;
@@ -544,6 +630,8 @@ static INT_PTR CALLBACK advanced(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     return FALSE;
 }
 void features_command(HWND h, int id) {
+    if (id == 337) engine_state(h);
+    if (id == 313 || id == 315 || id == 316) select_pack(h);
     if (id == 303)
         browse(h, 302, L"RuKeyboard dictionary\0*.dict\0");
     if (id == 335 && DialogBoxW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(104), h, advanced) == IDOK)
@@ -595,7 +683,7 @@ fail:
 // Win32 profile APIs otherwise replace Cyrillic with '?' on ANSI systems.
 // Upgrade only the staged copy, and only if a new text setting needs Unicode.
 static BOOL prepareEncoding(LPCWSTR path) {
-    LPCWSTR values[] = {draft.file, draft.speech.voice.name,
+    LPCWSTR values[] = {draft.file, draft.fa, draft.speech.voice.name,
                         draft.speech.engine.exe, draft.speech.engine.args};
     BOOL unicode = FALSE;
     for (int i = 0; i < ARRAYSIZE(values); i++)
@@ -647,6 +735,14 @@ BOOL features_stage(LPCWSTR path) {
            WritePrivateProfileStringW(
                section[0], L"File",
                !lstrcmpiW(draft.file, defaultPath) ? L"RuKeyboard.dict" : draft.file, path) &&
+           WritePrivateProfileStringW(section[0], L"PersianFile",
+               !lstrcmpiW(draft.fa, faPath) ? L"RuKeyboard.fa.dict" : draft.fa, path) &&
+           put(path, 0, L"Language", d.language) &&
+           put(path, 0, L"GrammarLanguage", d.grammarLanguage) &&
+           put(path, 0, L"ExampleLanguage", d.exampleLanguage) &&
+           put(path, 0, L"EnglishFallback", d.fallback) &&
+           put(path, 1, L"Backend", s.backend) && put(path, 1, L"Pitch", s.pitch) &&
+           put(path, 1, L"Context", s.context) && put(path, 1, L"SapiFallback", s.fallback) &&
            put(path, 0, L"ShowStress", d.stress) && put(path, 0, L"ShowGrammar", d.grammar) &&
            put(path, 0, L"ShowTranscription", d.transcription) &&
            put(path, 0, L"ShowExamples", d.examples) &&
@@ -666,7 +762,12 @@ void features_commit(void) {
     playback_closed();
     cancel(reader);
     cancel(speaker);
-    popup_settings(draft.enabled[0], draft.display);
+    // A pin owns a snapshot of its pack, so never re-label a different pack.
+    BOOL keep = draft.enabled[0] && active.display.language == draft.display.language &&
+                active.display.grammarLanguage == draft.display.grammarLanguage &&
+                active.display.exampleLanguage == draft.display.exampleLanguage &&
+                !wcscmp(active.file, draft.file) && !wcscmp(active.fa, draft.fa);
+    popup_settings(keep, draft.display);
     controller = FALSE;
     active = draft;
     for (int i = 0; i < 2; i++) {
@@ -756,3 +857,5 @@ static void enter_text(enum Task requested) {
 void features_manual(void) {
     enter_text(MANUAL);
 }
+
+void vocabulary(HWND owner) { words_open(owner,active.display); }

@@ -9,16 +9,19 @@
 #include <shlobj.h>
 #include <wchar.h>
 #include "features.h"
+#include "speech.h"
 
 #define TRAY (WM_APP + 1)
 #define DEFAULT_KEY MAKEWORD('K', HOTKEYF_CONTROL | HOTKEYF_ALT)
 #ifdef RK_TEST
 #define TITLE L"RuKeyboardTest"
+// Exercise the same registry code without registering a test binary at sign-in.
+#define RUN L"Software\\RuKeyboardTest\\MockRun"
 #else
 #define TITLE L"RuKeyboard"
+#define RUN L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #endif
 #define CLASS TITLE L".Floating.1"
-#define RUN L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define WHITE RGB(255, 255, 255)
 enum { LETTER, CAPS, SHIFT, BACK, ENTER, SPACE, STRESS, THEME, SETTINGS, HIDE, QUIT, PHYSICAL };
 typedef struct {
@@ -150,6 +153,7 @@ static BOOL setStartup(BOOL enable) {
 }
 // Upgrade a portable installation without replacing an existing RuKeyboard profile.
 #define LEGACY_NAME L"RussianKeyboard"
+static BOOL freshProfile;
 static BOOL openProfile(void) {
 #ifndef RK_TEST
     WCHAR old[MAX_PATH];
@@ -160,7 +164,13 @@ static BOOL openProfile(void) {
         GetFileAttributesW(old) != INVALID_FILE_ATTRIBUTES && !CopyFileW(old, ini, TRUE))
         return FALSE;
 #endif
-    return writeInt(L"Version", 1);
+    // Determine this after any legacy copy and before creating the INI.
+    BOOL fresh = GetFileAttributesW(ini) == INVALID_FILE_ATTRIBUTES &&
+                 GetLastError() == ERROR_FILE_NOT_FOUND;
+    if (!writeInt(L"Version", 1) || (fresh && !writeInt(L"HideOnClose", 1)))
+        return FALSE;
+    freshProfile = fresh;
+    return TRUE;
 }
 #ifndef RK_TEST
 static void upgradeStartup(void) {
@@ -371,12 +381,13 @@ static void choices(HWND h, int id, LPCWSTR name) {
     SendDlgItemMessageW(h, id, CB_ADDSTRING, 0, (LPARAM)name);
 }
 
+#include "downloads.h"
 static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 238, 222, 223, 224, 233, 225, 234, 235, 239},
-                                  {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237},
-                                  {300,301,302,303,304,305,306,308,309,310,311,312},
-                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336}};
+                                  {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237, 240, 241},
+                                  {300,301,302,303,304,305,306,308,309,310,311,312,313,314,315,316},
+                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
@@ -480,7 +491,7 @@ static void restoreDefaults(HWND h) {
                     L"Your saved custom layout will be preserved. Click Save to apply changes.",
                     TITLE, MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
         return;
-    options = (Options){.opacity = 100, .zoom = 3};
+    options = (Options){.opacity = 100, .zoom = 3, .hideOnClose = TRUE};
     corners = 2;
     theme = face = 0;
     bold = FALSE;
@@ -488,7 +499,7 @@ static void restoreDefaults(HWND h) {
     SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, MODE_DEFAULT, 0);
     features_dialog(h, TRUE);
     showKey(h, DEFAULT_KEY);
-    CheckDlgButton(h, 203, BST_UNCHECKED);
+    CheckDlgButton(h, 203, BST_CHECKED);
     syncOptions(h);
     refreshLayout();
 }
@@ -697,6 +708,18 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case 315:
+        case 316:
+        case 313:
+        case 337:
+            if (HIWORD(wp) == CBN_SELCHANGE) features_command(h, LOWORD(wp));
+            return TRUE;
+        case 240:
+            downloads(h,SendDlgItemMessageW(h,313,CB_GETCURSEL,0,0)>0);
+            return TRUE;
+        case 241:
+            vocabulary(h);
+            return TRUE;
         case 303:
         case 323:
         case 324:
@@ -845,6 +868,7 @@ static void settings(void) {
     ShowWindow(dialog, SW_SHOW);
     SetForegroundWindow(dialog);
 }
+#include "welcome.h"
 static HHOOK physicalHook;
 static UINT shiftsHeld;
 static BOOL physicalWanted, hardwareShift, hardwareCaps, backHeld;
@@ -1049,6 +1073,9 @@ static void menu(void) {
     AppendMenuW(m, MF_STRING, 1, IsWindowVisible(mainWin) ? L"Hide keyboard" : L"Show keyboard");
     AppendMenuW(m, MF_STRING, 2, L"Settings…");
     features_menu(m);
+    AppendMenuW(m, MF_STRING, 11, L"Vocabulary…");
+    AppendMenuW(m, MF_STRING, 12, L"Downloads…");
+    AppendMenuW(m, MF_STRING | (dialog ? MF_GRAYED : 0), 13, L"Welcome setup…");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (options.hideOnClose ? MF_CHECKED : 0), 4,
                 L"Minimize to tray on close");
@@ -1073,6 +1100,9 @@ static void menu(void) {
         toggle();
     if (cmd == 2)
         settings();
+    if (cmd == 11) vocabulary(mainWin);
+    if (cmd == 12) downloads(mainWin,0);
+    if (cmd == 13) welcome();
     if (cmd == 9)
         features_manual();
     if (cmd == 10)
@@ -2234,6 +2264,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             drag(h, NULL);
         return 0;
     case WM_HOTKEY:
+        if (!IsWindowEnabled(h) && !editor) return 0;
         if (editor) {
             if (registered && wp == shortcut)
                 toggle();
@@ -2261,11 +2292,15 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         else if (!dialog || IsWindowEnabled(dialog))
             toggle();
         return 0;
+    case OPEN_WORDS:
+        if (IsWindowEnabled(h) && !editor) vocabulary(h);
+        return 0;
     case WM_APP + 2:
         if (!IsWindowVisible(h))
             toggle();
         return 0;
     case TRAY:
+        if (!IsWindowEnabled(h)) return 0;
         if (lp == WM_LBUTTONUP)
             toggle();
         if (lp == WM_RBUTTONUP)
@@ -2413,8 +2448,21 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     }
     updateTips(mainWin);
     features_init(mainWin, ini, exe);
+    // Register once, after a successful launch. Never restore a removed entry
+    // on subsequent runs or take over a different portable installation.
+    if (freshProfile &&
+        RegGetValueW(HKEY_CURRENT_USER, RUN, TITLE, RRF_RT_ANY, NULL, NULL, NULL) ==
+            ERROR_FILE_NOT_FOUND &&
+        RegGetValueW(HKEY_CURRENT_USER, RUN, LEGACY_NAME, RRF_RT_ANY, NULL, NULL, NULL) ==
+            ERROR_FILE_NOT_FOUND && !setStartup(TRUE))
+        warn(mainWin, L"Could not enable Launch on startup. Check Settings > General.");
     if (lstrcmpiW(args, L"/tray") || !registered || !added)
         ShowWindow(mainWin, SW_SHOWNOACTIVATE);
+#ifndef RK_TEST
+    if (freshProfile && lstrcmpiW(args,L"/tray")) welcome();
+#else
+    if (!lstrcmpiW(args,L"/welcome")) welcome();
+#endif
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         if (dialog && captureKey(&msg))

@@ -13,3 +13,4 @@ void features_tick(HWND dialog);
 void features_shutdown(void);
 void features_menu(HMENU menu);
 void features_manual(void);
+void vocabulary(HWND owner);

@@ -7,9 +7,13 @@
   <p><strong>Type Russian on your own keyboard, look up a word, and hear it in a sentence.</strong></p>
   <p>Windows 10/11 x64 · Portable · Offline</p>
   <p>
-    <strong><a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">Download app (ZIP)</a></strong>
+    <strong><a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">Download with voices</a></strong>
     &nbsp; · &nbsp;
-    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary.zip">Dictionary (ZIP)</a>
+    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-lite-x64.zip">Lite</a>
+    &nbsp; · &nbsp;
+    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary-fa.zip">روسی به فارسی</a>
+    &nbsp; · &nbsp;
+    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary-en.zip">English dictionary</a>
   </p>
   <p><a href="#ru-bind">RU Bind</a> &nbsp; · &nbsp; <a href="#ruhover">RuHover</a> &nbsp; · &nbsp; <a href="#ruspeak">RuSpeak</a> &nbsp; · &nbsp; <a href="#themes-and-handwriting">Themes</a></p>
 </div>
@@ -25,7 +29,21 @@
 
 Extract the app ZIP and run **RuKeyboard.exe**. Leave Windows set to English. Click in your editor, then click any Cyrillic letter on the floating keyboard to type it at the cursor.
 
-**For RuHover**, extract the separate dictionary ZIP into the same folder. You should see `RuKeyboard.dict` beside `RuKeyboard.exe`. RU Bind and RuSpeak work without the dictionary.
+The standard ZIP includes two **Tiny-Voca** Russian voices. Keep the whole `TinyVoca` folder next to the EXE. Lite can use an installed Russian SAPI voice or you can add the [voice pack](https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-voices.zip) later.
+
+On a fresh install, **Launch on startup** and **Minimize to tray on close** are enabled. RuKeyboard starts in the tray at Windows sign-in. Click the tray icon to reopen it or right-click and choose **Exit** to quit. Change either setting in **Settings → General**. Upgrades keep your preferences.
+
+### First launch
+
+1. **Dictionary** — Choose English, فارسی or both. **Open downloads** installs the dictionary you choose. To save your last 100 lookups on this device, enable history.
+2. **Speech** — Choose a voice and click **Listen**. Lite users can install both neural voices here.
+3. **Shortcuts** — Choose your tools, review startup and tray settings, then click **Finish**. RU Bind starts in its off state even with the shortcut enabled.
+
+**Skip setup** keeps the original preferences. To run it again, right-click the tray icon or keyboard header and choose **Welcome setup**. Existing users can open it the same way.
+
+**Downloads** is also in **Settings → General**. Install one pack at a time or check a managed pack for updates. The app contacts GitHub only on request, checks the ZIP against the release SHA-256 list and installs it beside the EXE. This requires Windows PowerShell, internet and a writable folder. Stop speech before replacing the voices. If the voice files are in use, restart the app and install before playing audio. Manual ZIP installation remains available.
+
+**For manual RuHover installation**, extract a dictionary beside the EXE. Choose `RuKeyboard.fa.dict` for Persian or bilingual cards, or `RuKeyboard.dict` for English. The Persian pack contains English glosses too. RU Bind and RuSpeak work without a dictionary.
 
 | Feature | Shortcut | To get started |
 | :--- | :--- | :--- |
@@ -52,6 +70,16 @@ Press **Ctrl+Alt+R** again to return to normal typing. **Ctrl+Alt+K** hides the 
 
 ## RuHover
 
+Choose **Settings → Dictionary → فارسی** for Persian, **فارسی + English** to compare both languages, or **English**. Set grammar and example translations separately or let them follow the dictionary. **Copy فارسی** copies only the Persian meaning. This learner edition has partial coverage and includes automatic matches. Clear **English fallback** in Persian mode to hide English when a translation is missing.
+
+برای فعال کردن فرهنگ روسی به فارسی، فایل `RuKeyboard.fa.dict` را کنار برنامه قرار دهید. در تنظیمات بخش Dictionary، گزینهٔ Enable RuHover را فعال کنید، زبان فارسی را انتخاب کنید و Save را بزنید. یک واژهٔ روسی را انتخاب کنید و Ctrl+Alt+D را فشار دهید.
+
+| Russian | فارسی | English |
+| --- | --- | --- |
+| уро́к | درس | lesson |
+| за́мок | قلعه | castle |
+| замо́к | قفل | lock |
+
 **One spelling, two meanings.** Select **замок**, press **Ctrl+Alt+D** and use the arrows to compare **за́мок** (*castle*) with **замо́к** (*lock*).
 
 <p align="center">
@@ -59,7 +87,7 @@ Press **Ctrl+Alt+R** again to return to normal typing. **Ctrl+Alt+K** hides the 
   <img src="docs/images/lock-dark.png" width="350" alt="Reading 2 of 2. Замо́к means lock.">
 </p>
 
-The brackets show an approximate pronunciation in Cyrillic. Try **язык** to see **язы́к [й’изы́к]**. Click **Copy [ ]** beside the reading to copy just `[й’изы́к]`, including brackets and stress. **Copy** at the bottom still copies the dictionary entry. Toggle the extra line with **Settings → Dictionary → Show phonetic transcription**.
+The brackets show an approximate pronunciation in Cyrillic. Try **язык** to see **язы́к [й’изы́к]**. Click **Copy [ ]** beside the reading to copy just `[й’изы́к]`, including brackets and stress. **Copy** at the bottom still copies the dictionary entry. Toggle the extra line with **Settings → Dictionary → Show transcription**.
 
 <details>
 <summary><strong>Try an inflected word</strong> · Why does друзьями lead to друг?</summary>
@@ -76,6 +104,14 @@ Use **Pin** to keep a card beside the next lookup. Drag pinned cards by their ti
 
 </details>
 
+### Vocabulary
+
+Click **☆** on a word card to keep the current reading. For example, save **за́мок** and **замо́к** separately. Click **★** again to remove a bookmark.
+
+Click **Words** on the card or choose **Vocabulary** in the tray menu or **Settings → General**. Search by spelling, meaning or example. Check **Starred only** for bookmarks or clear it for recent lookups. Double-click a reading to open a pinned card with stress, transcription, grammar and examples where available. Click **Play** to listen when pronunciation is enabled.
+
+History starts off. **Keep my last 100 lookups** records direct lookups on this device, excluding automatic RuSpeak hovers. Turn it off to pause recording. **Clear history** keeps bookmarks. The local file beside the INI holds up to 1,000 bookmarks and the recent readings. It stores snapshots, so reviewing works after removing a pack.
+
 ## RuSpeak
 
 Select **Я гуля́ю с друзья́ми.** (*I’m walking with friends.*) and press **Ctrl+Alt+S**. The bar shows the full selection and follows each word when the voice supplies timing. For a compact bar, turn off **Show full text and highlight the current word** in **Settings → Speech**.
@@ -90,9 +126,11 @@ Select **Я гуля́ю с друзья́ми.** (*I’m walking with friends.*
 | Pause and resume | **Pause** requests an audio pause. **Pausing…** changes to **Paused** when the playback worker confirms it. Some voices finish a word first. |
 | Start over | **Stop** keeps the passage for **Replay**. The speech shortcut also stops active playback. |
 
-For listening practice, open **Settings → Speech**, choose a Russian SAPI voice and click **Test**. Set **Plays** to `3` and **Pause (ms)** to `2000`. Listen once, repeat during the gap, and check yourself on the last pass. Jumping starts a single pass from the new position. Replay restores your full selection and repeat settings.
+For listening practice, open **Settings → Speech**, choose **Tiny-Voca — Female** (default), **Tiny-Voca — Male** or **Windows SAPI** and click **Test**. Set **Plays** to `3` and **Pause (ms)** to `2000`. Listen once, repeat during the gap, and check yourself on the last pass. Jumping starts a single pass from the new position. Replay restores your full selection and repeat settings.
 
-Word tracking requires timing from the voice. External audio has no word timing. Sentence breaks use punctuation and line endings, so abbreviations may split a sentence. The voice chooses its own stress and may pronounce both readings of **замок** alike.
+Tiny-Voca loads on first use and runs offline. It uses written stress marks, including the reading you select in RuHover. It can still guess wrong in unmarked passages. Adjust contextual stress, pitch or SAPI fallback in **Advanced**. Changing speed can repeat the current word while the new audio loads.
+
+Word tracking uses Tiny-Voca timing or supported SAPI word events. External audio has no word timing. Sentence breaks use punctuation and line endings, so abbreviations may split a sentence.
 
 ## Themes and handwriting
 
@@ -124,7 +162,9 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 <summary><strong>Dictionary missing, duplicate files or no Russian voice</strong></summary>
 
 - If Windows renamed your full dictionary to `RuKeyboard(2).dict`, select that file in **Settings → Dictionary → Browse**. You can keep it in any folder.
-- If the voice list is empty, check that a Russian desktop SAPI voice is installed, then choose **Refresh** and **Test** in **Settings → Speech**. Some Windows voices are unavailable to desktop SAPI.
+- If Tiny-Voca is marked missing, extract the complete standard ZIP or the voice pack. If the model cannot start, the app can use a Russian SAPI voice.
+- **Test** previews the selected engine without SAPI fallback. If Tiny-Voca fails with the complete voice pack, check the audio device and the [Microsoft Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+- If the SAPI list is empty, check that a Russian desktop SAPI voice is installed, then choose **Refresh** and **Test** in **Settings → Speech**. Some Windows voices are unavailable to desktop SAPI.
 - If the playback bar is hidden, enable **Show controls and retain text until closed** under **Speech**.
 
 </details>
@@ -143,7 +183,7 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 <details>
 <summary><strong>Upgrading, settings and verifying the download</strong></summary>
 
-Choose **Exit** from the tray, then replace only `RuKeyboard.exe`. Keep your dictionary and `RuKeyboard.ini`. Settings live beside the executable or in `%LOCALAPPDATA%` if the folder is read-only. Disable **Launch on startup** before moving the executable.
+Choose **Exit** from the tray, then extract the entire app ZIP. Keep your dictionaries and `RuKeyboard.ini`. A named SAPI voice or enabled external override stays selected on upgrade. Settings live beside the executable or in `%LOCALAPPDATA%` if the folder is read-only. Disable **Launch on startup** before moving the executable.
 
 The executable is unsigned. To check your download, run this in PowerShell in the extracted folder and compare the hash with the executable’s SHA-256 on the [release page](https://github.com/StikiStock/RuKeyboard/releases/latest).
 
@@ -157,7 +197,7 @@ Get-FileHash .\RuKeyboard.exe -Algorithm SHA256
 
 **Turn off RU Bind before entering passwords.** Its key highlights are visible to anyone watching the screen. The Windows keyboard hook runs only while RU Bind is active and visible. RuKeyboard doesn’t log or transmit keystrokes.
 
-RuHover and RuSpeak start disabled. They request selected text through Windows UI Automation when you invoke them. Copying and pasting are explicit actions. The default speech path uses Windows SAPI. An [optional external speech program](docs/Experimental.md) receives the text you select and may send it online.
+RuHover and RuSpeak start disabled until enabled in setup or Settings. The local vocabulary file (`RuKeyboard.ini.words`) is unencrypted. Keep it private when copying a portable installation. They request selected text through Windows UI Automation when you invoke them. Copying and pasting are explicit actions. The default speech worker runs locally. It keeps recent single-word audio in memory and exits when idle. An [optional external speech program](docs/Experimental.md) receives the text you select and may send it online.
 
 ## Build from source
 
@@ -170,10 +210,14 @@ build.cmd
 
 The result is `src\RuKeyboard.exe`. For local RuHover tests, copy the [small starter dictionary](data/RuKeyboard.dict) beside it. Use `build.cmd test` for `RuKeyboardTest.exe` with its own INI. Exit the regular copy first to free the global shortcuts.
 
+For the standard build, run `python tools/voice_pack.py src/TinyVoca downloads` from the repository root with Python and pip installed. This downloads and verifies the Windows runtime, dependencies and model files. Users of the packaged app do not need to install Python.
+
 [Releases](https://github.com/StikiStock/RuKeyboard/releases/latest) · [Website](https://stikistock.github.io/RuKeyboard/) · [User guide](docs/Guide.txt) · [Dictionary build and format](data/README.md) · [Speech and selection details](docs/Experimental.md) · [Windows checks](.github/workflows/windows-check.yml)
 
 ## Credits
 
 The keyboard layout was inspired by [OpenRussian](https://en.openrussian.org/). The [full dictionary](data/README.md#attribution-for-the-large-dictionary) adapts OpenRussian data under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The [Persian pack](data/PERSIAN.txt) also adapts material by Russian and English Wiktionary contributors. [Tiny-Voca Russian](https://huggingface.co/egnch/tiny-voca-ru) by Evgeniy Chetvertkov builds on Tiny-Voca by Muhammed Nazeem. See the [voice notices](voice/NOTICE.txt).
 
 RK Hand is a renamed subset of Marck Script by Denis Masharov and Marck Fogel, distributed under the [SIL Open Font License 1.1](src/OFL.txt).

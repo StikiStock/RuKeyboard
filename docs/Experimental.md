@@ -3,18 +3,32 @@
 These optional tools are part of the Windows x64 source build. The
 [keyboard guide](Guide.txt) covers Bind mode, layouts and shortcuts.
 
-## External speech programs
+## Offline speech
 
-Windows SAPI is the default. No extra downloads are needed for an installed
-Russian SAPI voice. Existing SAPI selections are preserved. Old Piper and
-Silero selections return to Automatic. No external program starts in SAPI mode.
+The standard edition defaults to **Tiny-Voca — Female** on a fresh profile and
+after a reset. Existing named Windows SAPI voice preferences survive upgrades.
+Switch between both neural voices and Windows SAPI under **Settings → Speech**.
+A trusted external program, when enabled, overrides this choice.
+
+The app starts the bundled worker on demand. It passes text over local pipes,
+receives PCM audio and word offsets, and checks playback position to update the
+highlight. Changing speed regenerates speech from the current word. Short
+lookups can reuse cached audio in memory. The worker exits after two minutes
+of inactivity. Stop cancels playback and discards pending synthesis.
+
+The **Advanced** dialog includes pitch, contextual stress and Windows fallback.
+With fallback enabled, a missing pack or startup failure can use an installed
+Russian SAPI voice. Refresh lists those voices. Test with **за́мок** and
+**замо́к**. Neural pronunciation and timing are estimates.
+
+## External speech programs
 
 For a compatible local engine, open **Settings → Speech → Advanced**.
 Enable the external program, browse to its EXE, enter its fixed arguments and
 sample rate, then click **OK → Test**. Review the executable and arguments
 before allowing text to be sent. Click **Save** to keep the settings.
-To return to SAPI, open **External**, clear the checkbox, click **OK** and
-**Save**. The regular voice picker and Refresh apply only to SAPI.
+To return to the selected voice, open **Advanced**, clear the checkbox, click **OK** and
+**Save**. The second voice list and Refresh apply only to SAPI.
 
 The program runs with your permissions and receives the selected text. It can
 save or transmit that text. Only use trusted programs and arguments. RuSpeak
@@ -57,12 +71,11 @@ file alone, including Silero, needs an adapter implementing this interface.
 3. For manual entry, right-click the keyboard header or tray and choose
    **Enter Russian text…**. Type with the on-screen keyboard or paste text
    yourself. This dialog takes focus. It also works when UI Automation fails.
-4. In Settings → Speech choose **Refresh** to list installed Russian desktop
-   SAPI voices. Test a voice, enable **RuSpeak**, then Save. Select a phrase
+4. In Settings → Speech choose Tiny-Voca or Windows SAPI. Test a voice, enable **RuSpeak**, then Save. Select a phrase
    and press **Ctrl+Alt+S**. Press again to cancel. Both global shortcuts work
    with the keyboard hidden. Use Ctrl or Alt in custom learning shortcuts.
 5. Drag the RuSpeak label to move the playback controls. The status shows
-   the current repetition or the upcoming one during the wait. Windows SAPI voices
+   the current repetition or the upcoming one during the wait. Tiny-Voca and SAPI voices
    with word events show the current word. Other voices show a text preview. **Pause** and
    **Resume** control speech and the wait between repeats. **Stop** ends the run.
    Choose **Replay** to start again or × to stop and clear the replay text.
@@ -129,8 +142,11 @@ Only a shortcut requests the selection. The client
 checks focused elements, rejects missing or positive password metadata, verifies
 focus again, and requests one text range. The limits are 127 UTF-16 units for
 lookup and 8192 for speech. Empty, multi-range and unsupported selections may
-return an error. No screen capture, clipboard monitoring, automatic copying,
-history or network requests by the reader. **Copy** replaces the clipboard
+return an error. The selection reader does not monitor the clipboard or send text
+online. Vocabulary can save a local dictionary snapshot when you click the
+star or opt in to recent lookups. The unencrypted file sits beside the INI.
+Opening Downloads does not start a network request. Checking or installing
+a pack contacts GitHub without including lookup or speech text. **Copy** replaces the clipboard
 with the dictionary entry. **Copy [ ]** copies just the bracketed transcription. Windows clipboard
 history and syncing can then apply. Manual paste is handled by the Windows edit
 control. Do not select sensitive material. Provider metadata cannot identify
@@ -142,13 +158,13 @@ until its provider returns. Late results are discarded. Restart the
 app if a provider remains stuck. Windows can restrict elevated apps, browsers
 and custom editors. Use a trusted local dictionary and trusted offline voices.
 Desktop voices receive plain text through SAPI. Third-party voice engines
-run their own code. The base keyboard includes no speech model or cloud API.
+run their own code. The Lite archive omits the neural model.
 
 Windows Settings → Time & language → Speech or Language options can install
 Russian speech support. Some Windows voices are visible only to modern speech
 APIs. If a saved voice is removed, refresh and select Automatic or an available
-Russian voice. An English voice is never requested as fallback. Stress marks
-are passed through. Engines may ignore them or read both homographs alike.
+Russian voice. An English voice is never requested as fallback. SAPI receives text without
+combining stress marks and can read both homographs alike.
 
 ## Verification
 

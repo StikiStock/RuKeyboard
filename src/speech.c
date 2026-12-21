@@ -1,5 +1,6 @@
 #define COBJMACROS
 #include "speech.h"
+#include "speech_text.h"
 #include <initguid.h>
 #include <sapi.h>
 
@@ -191,7 +192,24 @@ done:
 
 LPCWSTR speech_run(const Speech *config, LPCWSTR text, HANDLE cancel, VoiceList *list,
                    SpeechProgress *progress) {
-    if (!list && config->engine.enabled)
-        return external_run(config, text, cancel, progress);
-    return sapi_run(config, text, cancel, list, progress);
+    if (list)
+        return sapi_run(config, text, cancel, list, progress);
+    if (!config->engine.enabled && config->backend != WINDOWS_SAPI) {
+        if (tiny_run(config, text, cancel, progress) ||
+            WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT)
+            return NULL;
+        // Never repeat a partially spoken passage in a different voice.
+        if (progress->pass || !config->fallback)
+            return tiny_available()
+                ? L"Tiny-Voca playback failed. Check audio and the x64 Visual C++ runtime. See Guide.txt."
+                : L"Extract the TinyVoca folder beside RuKeyboard.exe or select Windows SAPI.";
+    }
+    WCHAR plain[8193];
+    if (!text || wcslen(text) >= ARRAYSIZE(plain)) return L"Invalid speech selection.";
+    wcscpy(plain, text);
+    prepare_speech_text(plain);
+    LPCWSTR error = config->engine.enabled ? external_run(config, plain, cancel, progress)
+                                           : sapi_run(config, plain, cancel, NULL, progress);
+    SecureZeroMemory(plain, sizeof(plain));
+    return error;
 }
