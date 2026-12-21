@@ -116,6 +116,12 @@ def build(root, dest):
             continue
         if (form == 'бу́дет' and lemma == form) or (form == 'извини́те' and lemma == form):
             continue
+        # Some paradigms omit the accent even on the dictionary form.
+        # Recover it only for identical singular noun headwords, never
+        # extrapolate the lemma's stress onto different inflected spellings.
+        if (form == lemma.replace('́', '') and grammar.startswith('Noun · ') and
+                grammar.endswith(('Singular · Nominative', 'Singular · Accusative'))):
+            form = lemma
         fa = translate(lemma, grammar, gloss)
         if form == 'есть' and lemma == 'быть':
             fa = 'هست، وجود دارد'

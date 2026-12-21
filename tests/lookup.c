@@ -22,6 +22,8 @@ int wmain(int argc, WCHAR **argv) {
     assert(n && n < MAX_PATH);
     DWORD clipboard = GetClipboardSequenceNumber();
     if (argc == 3 && !wcscmp(argv[2], L"fa")) {
+        expect(L"мороженое", L"моро́женое", 2);
+        assert(!wcscmp(results.entries[0].field[FA_GLOSS], L"بستنی"));
         expect(L"урок", L"уро́к", 1);
         assert(!wcscmp(results.entries[0].field[LEMMA], L"уро́к"));
         expect(L"у́рок", L"у́рка", 1);

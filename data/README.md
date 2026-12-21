@@ -89,7 +89,7 @@ The English pack remains compatible. Each language has its own saved pack path.
 - `fa-wiktionary.tsv` contains Russian Wiktionary translations prepared by `tools/extract_fa.py`.
 - `fa-aligned-*.tsv` contains additional candidates from `tools/align_fa.py`, which pairs Russian and Persian translations within an English Wiktionary sense. These automatic matches can be ambiguous. Check the source sense before editing.
 
-The first edition has Persian glosses on 190,356 of 786,073 analyses, covering
+The first edition has Persian glosses on 190,354 of 786,071 analyses, covering
 19,148 distinct lemma strings and 139,313 normalized search keys. The counts
 include inflections and variant readings. They do not predict coverage in prose.
 
