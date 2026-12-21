@@ -1,0 +1,17 @@
+Tiny-Voca Russian voices for RuKeyboard
+
+Russian adaptation by Evgeniy Chetvertkov
+https://github.com/yilbegan/tiny-voca-ru
+https://huggingface.co/egnch/tiny-voca-ru
+Original tiny-voca by Muhammed Nazeem
+https://huggingface.co/n4ze3m/tiny-voca
+
+The unmodified voice weights and tiny-voca-ru code are licensed under
+Apache 2.0. See the included tiny_voca_ru-0.2.3.dist-info/licenses
+directory for LICENSE, NOTICE and the MIT license for ruaccent.
+The worker uses a modified version of the upstream phoneme grouping
+routine to associate each sound with its original word.
+
+This distribution includes the Python embeddable runtime (LICENSE.txt),
+NumPy (numpy-2.2.6.dist-info) and ONNX Runtime (onnxruntime/LICENSE,
+onnxruntime/ThirdPartyNotices.txt). Keep notices with the voice folder.
