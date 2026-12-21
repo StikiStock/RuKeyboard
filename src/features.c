@@ -97,6 +97,7 @@ void features_init(HWND h, LPCWSTR path, LPCWSTR exe) {
     s->pause = read_value(1, L"PauseMs", 1500, 0, 60000);
     active.fullText = read_value(1, L"FullText", 1, 0, 1);
     active.controller = read_value(1, L"ShowController", 1, 0, 1);
+    selection_watch(bound[0] || bound[1]);
 }
 
 enum Task { LOOKUP, MANUAL, READ, PLAY, LIST, TEST };
@@ -402,6 +403,7 @@ void features_tick(HWND dialog) {
         KillTimer(mainWindow, LEARN_TIMER);
 }
 void features_shutdown(void) {
+    selection_watch(FALSE);
     playback_closed();
     cancel(reader);
     cancel(speaker);
@@ -673,6 +675,7 @@ void features_commit(void) {
         bound[i] = pending[i];
         pending[i] = 0;
     }
+    selection_watch(bound[0] || bound[1]);
     if (!active.speech.engine.enabled)
         approved.enabled = FALSE;
 }

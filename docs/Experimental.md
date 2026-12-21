@@ -96,10 +96,11 @@ Dictionary pronunciation can be turned off separately from the global speech sho
 Open [the local browser fixture](../tests/browser.html) in a browser from disk.
 For a first test, leave the pointer over a highlighted word while pressing the shortcut.
 The reader checks the focused element and its ancestors up to the nearest
-document. If a browser focuses a hosting pane without a text provider, it can also
-check the element at the pointer inside the same foreground window. That path
-must pass through a document and back to the original focused container.
-The reader retries a missing provider or empty range once after 120 ms.
+document. If a focused container has no provider or reports an empty
+selection, the reader can also check the element under the pointer. The
+element must belong to the same foreground window and lead back to the
+focused container through the document. The reader retries after 120 ms
+and gives Firefox one more attempt after another 250 ms.
 
 A provider can omit password metadata on structural nodes such as document,
 link and static text. The reader accepts an explicit UI Automation NotSupported
@@ -119,13 +120,18 @@ For an isolated build use `build.cmd test` and run `RuKeyboardTest.exe`.
 It uses `RuKeyboardTest.ini` and a separate startup registration.
 Exit other copies first to avoid shortcut conflicts.
 
-Selection uses a worker with Windows UI Automation only on request. The client
+While either learning shortcut is registered, a Windows foreground event
+hook checks the active window class. For Firefox, a worker connects to the
+window through UI Automation so accessibility can start before you select
+text. This step requests no text. Disabling both shortcuts removes the hook.
+
+Only a shortcut requests the selection. The client
 checks focused elements, rejects missing or positive password metadata, verifies
 focus again, and requests one text range. The limits are 127 UTF-16 units for
 lookup and 8192 for speech. Empty, multi-range and unsupported selections may
 return an error. No screen capture, clipboard monitoring, automatic copying,
-history, network requests or new global hooks. The Copy button intentionally
-replaces the clipboard with the current dictionary entry. Windows clipboard
+history or network requests by the reader. **Copy** replaces the clipboard
+with the dictionary entry. **Copy [ ]** copies just the bracketed transcription. Windows clipboard
 history and syncing can then apply. Manual paste is handled by the Windows edit
 control. Do not select sensitive material. Provider metadata cannot identify
 every sensitive field.

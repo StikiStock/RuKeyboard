@@ -7,6 +7,7 @@ typedef struct {
     RECT bounds;
     WCHAR text[TEXT_LIMIT + 1];
 } Selection;
+void selection_watch(BOOL enabled);
 void selection_snapshot(Selection *s);
 BOOL selection_current(const Selection *s);
 LPCWSTR selection_read(Selection *s, int limit);

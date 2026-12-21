@@ -2,6 +2,53 @@
 #include "selection.h"
 #include <initguid.h>
 #include <uiautomation.h>
+#ifdef TRACE_SELECTION
+#include <stdio.h>
+#endif
+
+static BOOL mozilla(HWND window) {
+    WCHAR cls[64] = {0};
+    return GetClassNameW(window, cls, ARRAYSIZE(cls)) && !wcscmp(cls, L"MozillaWindowClass");
+}
+
+// Firefox can miss a selection made before accessibility starts. Connect
+// to the foreground window without asking for any text or selection.
+static HWINEVENTHOOK foregroundHook;
+static LONG preparing;
+static DWORD WINAPI prepare_browser(void *arg) {
+    HWND window = arg;
+    if (SUCCEEDED(CoInitializeEx(NULL, COINIT_MULTITHREADED))) {
+        IUIAutomation *a = NULL;
+        if (SUCCEEDED(CoCreateInstance(&CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER,
+                                       &IID_IUIAutomation, (void **)&a))) {
+            IUIAutomationElement *root = NULL;
+            if (window == GetForegroundWindow() && mozilla(window) &&
+                SUCCEEDED(IUIAutomation_ElementFromHandle(a, window, &root)) && root)
+                IUIAutomationElement_Release(root);
+            IUIAutomation_Release(a);
+        }
+        CoUninitialize();
+    }
+    InterlockedExchange(&preparing, 0);
+    return 0;
+}
+static void CALLBACK on_foreground(HWINEVENTHOOK hook, DWORD event, HWND window, LONG object,
+                                   LONG child, DWORD thread, DWORD time) {
+    if (hook && hook == foregroundHook && mozilla(window) &&
+        !InterlockedCompareExchange(&preparing, 1, 0) &&
+        !QueueUserWorkItem(prepare_browser, window, WT_EXECUTEDEFAULT))
+        InterlockedExchange(&preparing, 0);
+}
+void selection_watch(BOOL enabled) {
+    if (!enabled && foregroundHook) {
+        UnhookWinEvent(foregroundHook);
+        foregroundHook = NULL;
+    } else if (enabled && !foregroundHook) {
+        foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL,
+                                         on_foreground, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        on_foreground(foregroundHook, EVENT_SYSTEM_FOREGROUND, GetForegroundWindow(), 0, 0, 0, 0);
+    }
+}
 
 static HWND focused(void) {
     GUITHREADINFO info = {sizeof(info)};
@@ -77,6 +124,9 @@ static LPCWSTR find_range(IUIAutomation *a, IUIAutomationElement *focus,
             status = protected_field;
             break;
         }
+#ifdef TRACE_SELECTION
+        wprintf(L"Firefox control %d depth %d\n", type, depth);
+#endif
         BOOL boundary = type == UIA_DocumentControlTypeId || type == UIA_WindowControlTypeId ||
                         !structural(type);
         IUIAutomationTextPattern *pattern = NULL;
@@ -89,6 +139,9 @@ static LPCWSTR find_range(IUIAutomation *a, IUIAutomationElement *focus,
             IUIAutomationTextPattern_Release(pattern);
             if (SUCCEEDED(hr) && ranges) {
                 hr = IUIAutomationTextRangeArray_get_Length(ranges, &count);
+#ifdef TRACE_SELECTION
+                wprintf(L"Firefox ranges %d\n", count);
+#endif
                 if (SUCCEEDED(hr) && count == 1)
                     hr = IUIAutomationTextRangeArray_GetElement(ranges, 0, result);
                 IUIAutomationTextRangeArray_Release(ranges);
@@ -99,7 +152,7 @@ static LPCWSTR find_range(IUIAutomation *a, IUIAutomationElement *focus,
                 if (SUCCEEDED(hr) && *result) {
                     // A collapsed caret on a leaf is not a document selection.
                     int distance = 0;
-                    if (boundary ||
+                    if (!structural(type) ||
                         FAILED(IUIAutomationTextRange_CompareEndpoints(
                             *result, TextPatternRangeEndpoint_Start, *result,
                             TextPatternRangeEndpoint_End, &distance)) ||
@@ -133,14 +186,17 @@ static LPCWSTR find_range(IUIAutomation *a, IUIAutomationElement *focus,
         IUIAutomationTreeWalker_Release(walker);
     return status;
 }
-// Some browsers report focus on the hosting pane, above the web document.
-// Only accept a hit inside the original foreground window whose raw ancestor
-// chain leads through a document back to this exact focused container.
+// A browser can expose selection on a document below a focused host, or
+// on a text descendant of the focused document. Require the exact focus
+// in the hit's ancestor chain, never just a matching browser process.
 static LPCWSTR pane_range(IUIAutomation *a, IUIAutomationElement *focus, const Selection *s,
                           IUIAutomationTextRange **result) {
     CONTROLTYPEID type;
-    if (FAILED(IUIAutomationElement_get_CurrentControlType(focus, &type)) ||
-        (type != UIA_PaneControlTypeId && type != UIA_WindowControlTypeId) ||
+    if (!permitted(a, focus, &type))
+        return protected_field;
+    BOOL focusedDocument = type == UIA_DocumentControlTypeId;
+    if ((!focusedDocument && type != UIA_PaneControlTypeId &&
+         type != UIA_WindowControlTypeId && type != UIA_GroupControlTypeId) ||
         !selection_current(s) || GetAncestor(WindowFromPoint(s->cursor), GA_ROOT) != s->foreground)
         return no_provider;
     IUIAutomationTreeWalker *walker = NULL;
@@ -157,7 +213,7 @@ static LPCWSTR pane_range(IUIAutomation *a, IUIAutomationElement *focus, const S
         if (FAILED(IUIAutomation_CompareElements(a, node, focus, &equal)))
             break;
         if (equal) {
-            if (document && selection_current(s))
+            if ((document || (focusedDocument && depth > 0)) && selection_current(s))
                 status = find_range(a, hit, result);
             break;
         }
@@ -167,8 +223,10 @@ static LPCWSTR pane_range(IUIAutomation *a, IUIAutomationElement *focus, const S
         }
         if (type == UIA_WindowControlTypeId)
             break;
-        if (type == UIA_DocumentControlTypeId)
+        if (type == UIA_DocumentControlTypeId) {
+            if (focusedDocument) break; // Do not cross into a different document.
             document = TRUE;
+        }
         IUIAutomationElement *parent = NULL;
         if (FAILED(IUIAutomationTreeWalker_GetParentElement(walker, node, &parent)))
             break;
@@ -183,6 +241,14 @@ done:
     if (walker)
         IUIAutomationTreeWalker_Release(walker);
     return status;
+}
+static LPCWSTR focused_range(IUIAutomation *a, IUIAutomationElement *focus,
+                             const Selection *s, IUIAutomationTextRange **result) {
+    LPCWSTR status = find_range(a, focus, result);
+    if (status != no_provider && status != no_range)
+        return status;
+    LPCWSTR hit = pane_range(a, focus, s, result);
+    return hit == no_provider ? status : hit;
 }
 static BOOL same(IUIAutomation *a, IUIAutomationElement *e, const Selection *s) {
     IUIAutomationElement *now = NULL;
@@ -205,9 +271,7 @@ static LPCWSTR read_focused(IUIAutomation *a, Selection *s, int limit) {
         FAILED(IUIAutomationElement_get_CurrentProcessId(e, &pid)) || pid <= 0 ||
         pid == (int)GetCurrentProcessId())
         goto done;
-    error = find_range(a, e, &r);
-    if (error == no_provider)
-        error = pane_range(a, e, s, &r);
+    error = focused_range(a, e, s, &r);
     if (error)
         goto done;
     error = protected_field;
@@ -273,11 +337,16 @@ LPCWSTR selection_read(Selection *s, int limit) {
                                 &IID_IUIAutomation, (void **)&a)))
         return L"Windows UI Automation is unavailable.";
     LPCWSTR error = read_focused(a, s, limit);
-    // Browser accessibility trees can be created on the first UIA request.
-    if (error == no_provider || error == no_range) {
-        Sleep(120);
-        if (selection_current(s))
-            error = read_focused(a, s, limit);
+    // Give Firefox an extra opportunity to initialize its accessibility tree
+    // on a cold first request. Successful lookups never sleep.
+    int retries = mozilla(s->foreground) ? 2 : 1;
+    for (int i = 0; i < retries && selection_needs_paste(error); ++i) {
+        Sleep(i ? 250 : 120);
+        if (!selection_current(s)) {
+            error = changed;
+            break;
+        }
+        error = read_focused(a, s, limit);
     }
     IUIAutomation_Release(a);
     return error;

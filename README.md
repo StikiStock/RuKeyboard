@@ -59,7 +59,7 @@ Press **Ctrl+Alt+R** again to return to normal typing. **Ctrl+Alt+K** hides the 
   <img src="docs/images/lock-dark.png" width="350" alt="Reading 2 of 2. Замо́к means lock.">
 </p>
 
-The brackets show an approximate pronunciation in Cyrillic. Try **язык** to see **язы́к [й’изы́к]**. Toggle the extra line with **Settings → Dictionary → Show phonetic transcription**.
+The brackets show an approximate pronunciation in Cyrillic. Try **язык** to see **язы́к [й’изы́к]**. Click **Copy [ ]** beside the reading to copy just `[й’изы́к]`, including brackets and stress. **Copy** at the bottom still copies the dictionary entry. Toggle the extra line with **Settings → Dictionary → Show phonetic transcription**.
 
 <details>
 <summary><strong>Try an inflected word</strong> · Why does друзьями lead to друг?</summary>

@@ -7,7 +7,7 @@
 #include <windowsx.h>
 #include <strsafe.h>
 
-enum { CLOSE = 1, PIN, COPY, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
+enum { CLOSE = 1, PIN, COPY, COPY_TRANSCRIPTION, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
 typedef struct Card {
     struct Card *next;
     HWND h;
@@ -20,6 +20,7 @@ typedef struct Card {
     POINT grab;
     int gloss, grammar, example, translation;
     Display options;
+    BOOL copiedReading;
     WCHAR transcription[TRANSCRIPTION_SIZE];
     POINT anchor;
     LONG above;
@@ -514,8 +515,11 @@ static void paint(Card *c) {
             line(&a, 264, 2, 54, 30, 0, c->pin ? L"Unpin" : L"Pin", PIN);
             line(&a, 14, 39, 268, 34, 1, form, 0);
             int offset = *c->transcription ? 24 : 0;
-            if (offset)
-                line(&a, 14, 73, 328, 23, 0, c->transcription, 0);
+            if (offset) {
+                line(&a, 14, 73, 261, 23, 0, c->transcription, 0);
+                line(&a, 282, 73, 64, 23, 0, c->copiedReading ? L"Copied" : L"Copy [ ]",
+                     COPY_TRANSCRIPTION);
+            }
             if (different_form(c)) {
                 line(&a, 14, 74 + offset, 125, 24, 0, L"Dictionary form", 0);
                 line(&a, 142, 74 + offset, o.pronounce ? 135 : 200, 24, 2, lemma, 0);
@@ -561,6 +565,27 @@ static void paint(Card *c) {
     DeleteDC(dc);
     EndPaint(c->h, &ps);
 }
+static BOOL copy_text(HWND owner, LPCWSTR text) {
+    SIZE_T size = (wcslen(text) + 1) * sizeof(WCHAR);
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, size);
+    void *ptr = mem ? GlobalLock(mem) : NULL;
+    if (ptr) {
+        memcpy(ptr, text, size);
+        GlobalUnlock(mem);
+        if (OpenClipboard(owner)) {
+            if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, mem))
+                mem = NULL;
+            CloseClipboard();
+        }
+    }
+    if (mem || !ptr) {
+        if (mem)
+            GlobalFree(mem);
+        popup_message(L"Could not copy to the clipboard.");
+        return FALSE;
+    }
+    return TRUE;
+}
 static void copy_entry(Card *c) {
     WCHAR text[3200] = {0};
     for (int i = 0; i < FIELDS; i++) {
@@ -574,23 +599,7 @@ static void copy_entry(Card *c) {
     }
     if (!c->options.stress)
         unstress(text);
-    SIZE_T size = (wcslen(text) + 1) * sizeof(WCHAR);
-    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, size);
-    void *ptr = mem ? GlobalLock(mem) : NULL;
-    if (ptr) {
-        memcpy(ptr, text, size);
-        GlobalUnlock(mem);
-        if (OpenClipboard(c->h)) {
-            if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, mem))
-                mem = NULL;
-            CloseClipboard();
-        }
-    }
-    if (mem || !ptr) {
-        if (mem)
-            GlobalFree(mem);
-        popup_message(L"Could not copy this entry.");
-    }
+    copy_text(c->h, text);
 }
 static void action(Card *c, int id) {
     switch (id) {
@@ -655,9 +664,14 @@ static void action(Card *c, int id) {
         break;
     case PREV:
     case NEXT:
+        c->copiedReading = FALSE;
         c->page = (c->page + c->data->count + (id == NEXT ? 1 : -1)) % c->data->count;
         measure_entry(c);
         position(c);
+        break;
+    case COPY_TRANSCRIPTION:
+        if (*c->transcription && copy_text(c->h, c->transcription))
+            c->copiedReading = SetTimer(c->h, 5, 1100, NULL) != 0;
         break;
     case COPY:
         copy_entry(c);
@@ -966,6 +980,12 @@ static LRESULT CALLBACK card_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_TIMER: {
+        if (wp == 5) {
+            KillTimer(h, 5);
+            c->copiedReading = FALSE;
+            InvalidateRect(h, NULL, FALSE);
+            return 0;
+        }
         if (c == &player && wp == 4) {
             player_tick();
             return 0;
