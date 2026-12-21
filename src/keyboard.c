@@ -375,8 +375,8 @@ static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
                                   {213, 212, 238, 222, 223, 224, 233, 225, 234, 235, 239},
                                   {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237},
-                                  {300,301,302,303,304,305,306,308,309,310,311,312},
-                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336}};
+                                  {300,301,302,303,304,305,306,308,309,310,311,312,313,314,315,316},
+                                  {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
@@ -697,6 +697,12 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case 315:
+        case 316:
+        case 313:
+        case 337:
+            if (HIWORD(wp) == CBN_SELCHANGE) features_command(h, LOWORD(wp));
+            return TRUE;
         case 303:
         case 323:
         case 324:

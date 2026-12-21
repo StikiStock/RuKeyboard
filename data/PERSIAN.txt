@@ -1,0 +1,33 @@
+RuKeyboard | Russian to Persian and English
+
+Extract RuKeyboard.fa.dict next to RuKeyboard.exe. In Settings, choose
+Dictionary, enable RuHover, select فارسی or فارسی + English and save.
+For Persian only, disable English fallback. This learner edition has
+partial coverage. Some words have grammar but no Persian translation.
+Use the arrows to compare readings and cases. Please report corrections at
+https://github.com/StikiStock/RuKeyboard/issues
+
+برای استفاده از فرهنگ روسی به فارسی، فایل فرهنگ را کنار برنامه قرار دهید.
+در بخش تنظیمات فرهنگ لغت، فارسی را انتخاب و تغییرات را ذخیره کنید.
+اگر فقط معنی فارسی می‌خواهید، گزینهٔ نمایش انگلیسی در صورت نبود ترجمه را
+غیرفعال کنید. این ویرایش هنوز همهٔ واژه‌ها و معنی‌ها را پوشش نمی‌دهد.
+
+Data adaptation distributed under CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Russian Dictionary Data by the OpenRussian.org team and contributors,
+including Wiktionary and user corrections. Source and license
+https://github.com/Badestrand/russian-dictionary/tree/50e210c4803237779cb562bc1abcea529066031c
+See OPENRUSSIAN-LICENSE.txt. Changes include stress conversion,
+inflection indexing, Persian grammar, custom readings and deduplication.
+
+Persian vocabulary includes data from Russian Wiktionary contributors.
+https://ru.wiktionary.org/ (append wiki/ and the Russian or Persian word
+for its entry and revision history). Extracted with Wiktextract via
+https://kaikki.org/ruwiktionary/rawdata.html
+December 2026 raw JSONL gzip SHA-256
+27f3424d94d37a7103b7704e265b3e6bc1f39909cfe5903b855886ad5c2226e9
+Changes include filtering, spelling normalization, deduplication, reversing
+selected single-word glosses, and combining entries with Russian paradigms.
+Additional vocabulary, corrections and translated examples by RuKeyboard.
+Source and build tools https://github.com/StikiStock/RuKeyboard

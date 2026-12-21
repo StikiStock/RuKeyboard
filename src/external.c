@@ -13,8 +13,11 @@ BOOL engine_valid(const Engine *engine) {
            !(GetFileAttributesW(path) & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-// One child per request. No shell, no selection in the command line.
-static DWORD render(const Engine *engine, LPCWSTR text, BYTE *pcm, HANDLE cancel) {
+// Child stdin/stdout are private to the speech worker. Never use a shell.
+typedef struct {
+    HANDLE process, input, output;
+} PipeChild;
+static BOOL launch(const Engine *engine, HANDLE cancel, PipeChild *child) {
     WCHAR dir[MAX_PATH], cmd[800];
     LPCWSTR exe = engine->exe;
     if (!engine_valid(engine) || WaitForSingleObject(cancel, 0) != WAIT_TIMEOUT)
@@ -22,16 +25,7 @@ static DWORD render(const Engine *engine, LPCWSTR text, BYTE *pcm, HANDLE cancel
     wcscpy(dir, exe);
     wcsrchr(dir, L'\\')[1] = 0;
     swprintf(cmd, ARRAYSIZE(cmd), L"\"%ls\" %ls", exe, engine->args);
-    char line[32768];
-    int len = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, -1, line, sizeof(line), NULL, NULL);
-    if (len <= 1)
-        return 0;
-    for (int i = 0; i < len - 1; i++)
-        if ((unsigned char)line[i] < 32)
-            line[i] = ' ';
-    line[len - 1] = '\n';
     HANDLE process = NULL, input = NULL, output = NULL;
-    DWORD used = 0;
     SECURITY_ATTRIBUTES sa = {sizeof(sa), NULL, TRUE};
     STARTUPINFOEXW si = {0};
     si.StartupInfo.cb = sizeof(si);
@@ -41,7 +35,7 @@ static DWORD render(const Engine *engine, LPCWSTR text, BYTE *pcm, HANDLE cancel
     if (err == INVALID_HANDLE_VALUE)
         return 0;
     si.StartupInfo.hStdError = err;
-    if (!CreatePipe(&si.StartupInfo.hStdInput, &input, &sa, sizeof(line)) ||
+    if (!CreatePipe(&si.StartupInfo.hStdInput, &input, &sa, 65536) ||
         !CreatePipe(&output, &si.StartupInfo.hStdOutput, &sa, 65536) ||
         !SetHandleInformation(input, HANDLE_FLAG_INHERIT, 0) ||
         !SetHandleInformation(output, HANDLE_FLAG_INHERIT, 0))
@@ -68,6 +62,32 @@ done:
         CloseHandle(si.StartupInfo.hStdInput);
     if (si.StartupInfo.hStdOutput)
         CloseHandle(si.StartupInfo.hStdOutput);
+    if (!process) {
+        if (input) CloseHandle(input);
+        if (output) CloseHandle(output);
+        return FALSE;
+    }
+    *child = (PipeChild){process, input, output};
+    return TRUE;
+}
+
+#include "tiny.h"
+
+// One child per request. No shell, no selection in the command line.
+static DWORD render(const Engine *engine, LPCWSTR text, BYTE *pcm, HANDLE cancel) {
+    char line[32768];
+    int len = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, -1, line, sizeof(line), NULL, NULL);
+    if (len <= 1)
+        return 0;
+    for (int i = 0; i < len - 1; i++)
+        if ((unsigned char)line[i] < 32)
+            line[i] = ' ';
+    line[len - 1] = '\n';
+    PipeChild child;
+    if (!launch(engine, cancel, &child))
+        return 0;
+    HANDLE process = child.process, input = child.input, output = child.output;
+    DWORD used = 0;
     if (process) {
         DWORD wrote, start = GetTickCount();
         BOOL sent = WriteFile(input, line, len, &wrote, NULL) && wrote == len;

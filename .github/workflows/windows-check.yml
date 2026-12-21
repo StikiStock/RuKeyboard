@@ -1,4 +1,4 @@
-name: Windows build and transcription tests
+name: Windows app, voices and dictionaries
 on:
   push:
     branches: [main]
@@ -44,6 +44,32 @@ jobs:
           tar.exe -xf $zip -C $env:RUNNER_TEMP
           if ($LASTEXITCODE -ne 0) { throw "Zig extraction failed" }
           Join-Path $env:RUNNER_TEMP 'zig-windows-x86_64-0.13.0' >> $env:GITHUB_PATH
+      - name: Exercise the speech worker through Windows pipes
+        shell: cmd
+        run: |
+          zig cc -Oz -DUNICODE -D_UNICODE tests/neural.c src/speech.c -lwinmm -lole32 -o neural.exe || exit /b 1
+          neural.exe || exit /b 1
+          zig cc -Oz -DUNICODE -D_UNICODE tests/external.c src/speech.c -lwinmm -lole32 -o external.exe || exit /b 1
+          external.exe || exit /b 1
+      - name: Compile the Persian pack and test both dictionary formats
+        shell: pwsh
+        run: |
+          mkdir openrussian, persian
+          foreach ($file in 'nouns.csv','verbs.csv','adjectives.csv','others.csv','LICENSE') {
+            curl.exe -fsSL --retry 3 "https://raw.githubusercontent.com/Badestrand/russian-dictionary/50e210c4803237779cb562bc1abcea529066031c/$file" -o "openrussian/$file"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          if ((Get-FileHash openrussian/LICENSE).Hash -ne '7abe19ec9bb73b36141b999b861d24ad855e808bafe0f81e84cce28556f6c297') { exit 1 }
+          Copy-Item openrussian/LICENSE persian/OPENRUSSIAN-LICENSE.txt
+          Copy-Item data/PERSIAN.txt persian/
+          python tools/persian.py openrussian persian/RuKeyboard.fa.dict
+          if ($LASTEXITCODE) { exit 1 }
+          zig cc -Oz -municode -DUNICODE -D_UNICODE tests/lookup.c src/dictionary.c src/russian.c -luser32 -o lookup.exe
+          if ($LASTEXITCODE) { exit 1 }
+          ./lookup.exe data/RuKeyboard.dict
+          if ($LASTEXITCODE) { exit 1 }
+          ./lookup.exe persian/RuKeyboard.fa.dict fa
+          if ($LASTEXITCODE) { exit 1 }
       - name: Check selection providers and Firefox
         shell: cmd
         run: |
@@ -98,6 +124,8 @@ jobs:
         run: |
           mkdir portable
           Copy-Item src/RuKeyboard.exe,src/OFL.txt,docs/Guide.txt portable
+          Move-Item TinyVoca portable/TinyVoca
+          Move-Item persian portable/persian
           if (Test-Path portable/*.dict) { throw 'Unexpected bundled dictionary' }
       - uses: actions/upload-artifact@v4
         with:
@@ -114,20 +142,32 @@ jobs:
         with:
           name: RuKeyboard-windows-x64
           path: portable
-      - name: Verify that both archives install side by side
+      - name: Verify standard, lite, voices and dictionary archives
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh release download v1.6.0 -R "$GITHUB_REPOSITORY" -p RuKeyboard-dictionary.zip
           echo 'e119ff55358a4aa0464e453963132ed801c72912f70651d20a2318bb4ef2cc53  RuKeyboard-dictionary.zip' | sha256sum -c
-          (cd portable && zip -q ../RuKeyboard-windows-x64.zip RuKeyboard.exe OFL.txt Guide.txt)
+          (cd portable && zip -q ../RuKeyboard-lite-x64.zip RuKeyboard.exe OFL.txt Guide.txt)
+          (cd portable && zip -qr ../RuKeyboard-voices.zip TinyVoca)
+          (cd portable && zip -qr ../RuKeyboard-windows-x64.zip RuKeyboard.exe OFL.txt Guide.txt TinyVoca)
+          (cd portable/persian && zip -q ../../RuKeyboard-dictionary-fa.zip RuKeyboard.fa.dict PERSIAN.txt OPENRUSSIAN-LICENSE.txt)
+          cp RuKeyboard-dictionary.zip RuKeyboard-dictionary-en.zip
+          unzip -q RuKeyboard-lite-x64.zip -d lite
+          test ! -e lite/TinyVoca
+          unzip -q RuKeyboard-voices.zip -d lite
           unzip -q RuKeyboard-windows-x64.zip -d check
-          test ! -e check/RuKeyboard.dict
+          diff -qr lite check
+          test -s check/TinyVoca/python.exe
+          test -s check/TinyVoca/model/model.onnx
+          test -z "$(find check -iname '*.dict')"
+          unzip -q -n RuKeyboard-dictionary-fa.zip -d check
+          test "$(head -c8 check/RuKeyboard.fa.dict)" = RUKDICT2
           unzip -q -n RuKeyboard-dictionary.zip -d check
           test -s check/RuKeyboard.exe
           test -s check/RuKeyboard.dict
-          test "$(find check -iname '*.dict' | wc -l)" = 1
+          test "$(find check -iname '*.dict' | wc -l)" = 2
           test "$(head -c8 check/RuKeyboard.dict)" = RUKDICT1
           sha256sum check/RuKeyboard.exe RuKeyboard-*.zip | sed 's|check/||' > checksums.txt
       - uses: actions/upload-artifact@v4

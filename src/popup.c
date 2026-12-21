@@ -2,12 +2,13 @@
 #include "popup.h"
 #include "selection.h"
 #include "speech_text.h"
+#include "speech.h"
 #include "russian.h"
 #include "phonetics.h"
 #include <windowsx.h>
 #include <strsafe.h>
 
-enum { CLOSE = 1, PIN, COPY, COPY_TRANSCRIPTION, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
+enum { CLOSE = 1, PIN, COPY, COPY_TRANSCRIPTION, COPY_FA, DETAILS, PREV, NEXT, PLAYFORM, PLAYLEMMA, PLAYEXAMPLE, REPLAY, SLOWER, FASTER, NORMAL, SMALLER, LARGER, BACK_SENTENCE, AGAIN, FORWARD_SENTENCE, FOLLOW, STOP };
 typedef struct Card {
     struct Card *next;
     HWND h;
@@ -18,7 +19,8 @@ typedef struct Card {
     PlayerState state;
     int pass, total;
     POINT grab;
-    int gloss, grammar, example, translation;
+    int gloss, grammar, example, translation, secondGloss, secondTranslation;
+    LPCWSTR meaning, other, label, caption, otherCaption;
     Display options;
     BOOL copiedReading;
     WCHAR transcription[TRANSCRIPTION_SIZE];
@@ -40,11 +42,37 @@ static HFONT make_font(Card *c, int style) {
                        0, 0, 0, style ? 600 : 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                        CLEARTYPE_QUALITY, 0, L"Segoe UI");
 }
+static BOOL neuralRate;
+void popup_neural(BOOL enabled) { neuralRate = enabled; }
+
+static UINT direction(LPCWSTR text) {
+    for (; *text; text++) {
+        if (*text >= 0x600 && *text <= 0x6ff) return DT_RTLREADING | DT_RIGHT;
+        if ((*text >= L'A' && *text <= L'Z') || (*text >= L'a' && *text <= L'z')) break;
+    }
+    return 0;
+}
+static void localize(Card *c, WCHAR f[][512]) {
+    Display o = c->options;
+    BOOL persian = o.language != LANG_EN;
+    BOOL both = o.language == LANG_BOTH;
+    BOOL fallback = both || o.fallback;
+    c->meaning = !persian ? f[GLOSS] : *f[FA_GLOSS] ? f[FA_GLOSS]
+                 : fallback && *f[GLOSS] ? f[GLOSS] : L"ترجمهٔ فارسی موجود نیست";
+    if (!*c->meaning) c->meaning = L"Translation unavailable";
+    c->other = both && *f[FA_GLOSS] ? f[GLOSS] : L"";
+    BOOL grammar = o.grammarLanguage ? o.grammarLanguage == FORCE_FA : persian;
+    c->label = !grammar ? f[GRAMMAR] : *f[FA_GRAMMAR] || !fallback ? f[FA_GRAMMAR] : f[GRAMMAR];
+    BOOL example = o.exampleLanguage ? o.exampleLanguage == FORCE_FA : persian;
+    c->caption = !example ? f[TRANSLATION] :
+        *f[FA_TRANSLATION] || !fallback ? f[FA_TRANSLATION] : f[TRANSLATION];
+    c->otherCaption = both && !o.exampleLanguage && *f[FA_TRANSLATION] ? f[TRANSLATION] : L"";
+}
 static int measure(Card *c, HDC dc, LPCWSTR text, int width, int cap) {
     if (!*text)
         return 0;
     RECT box = {0, 0, scale(c, width), 0};
-    DrawTextW(dc, text, -1, &box, DT_CALCRECT | DT_NOPREFIX | DT_WORDBREAK);
+    DrawTextW(dc, text, -1, &box, DT_CALCRECT | DT_NOPREFIX | DT_WORDBREAK | direction(text));
     return min(cap, MulDiv(box.bottom, 96, c->dpi) + 4);
 }
 // Keep the action row fixed when revealing an example.
@@ -58,12 +86,15 @@ static void measure_entry(Card *c) {
     HDC dc = GetDC(c->h);
     HFONT bold = make_font(c, 2), normal = make_font(c, 0);
     HGDIOBJ old = SelectObject(dc, bold);
-    c->gloss = measure(c, dc, *f[GLOSS] ? f[GLOSS] : L"Translation unavailable", 328, 100);
+    localize(c, f);
+    c->secondGloss = measure(c, dc, c->other, 328, 100);
+    c->gloss = measure(c, dc, c->meaning, 328, 100) + c->secondGloss;
     c->example =
         c->options.examples ? measure(c, dc, f[EXAMPLE], c->options.pronounce ? 260 : 328, 86) : 0;
     SelectObject(dc, normal);
-    c->grammar = c->options.grammar ? measure(c, dc, f[GRAMMAR], 328, 84) : 0;
-    c->translation = c->example ? measure(c, dc, f[TRANSLATION], 328, 76) : 0;
+    c->grammar = c->options.grammar ? measure(c, dc, c->label, 328, 84) : 0;
+    c->secondTranslation = c->example ? measure(c, dc, c->otherCaption, 328, 76) : 0;
+    c->translation = c->example ? measure(c, dc, c->caption, 328, 76) + c->secondTranslation : 0;
     SelectObject(dc, old);
     DeleteObject(normal);
     DeleteObject(bold);
@@ -393,7 +424,7 @@ static void paragraph(Paint *a, int y, int width, int height, int style, LPCWSTR
     RECT r = {scale(c, 14), scale(c, y), scale(c, 14 + width), scale(c, y + height)};
     SelectObject(a->dc, a->font[style]);
     SetTextColor(a->dc, a->p->ink);
-    DrawTextW(a->dc, text, -1, &r, DT_NOPREFIX | DT_WORDBREAK | DT_END_ELLIPSIS);
+    DrawTextW(a->dc, text, -1, &r, DT_NOPREFIX | DT_WORDBREAK | DT_END_ELLIPSIS | direction(text));
 }
 static void paint_passage(Paint *a) {
     int w = reading.width, h = reading.height;
@@ -465,7 +496,10 @@ static void paint_player(Paint *a) {
     }
     if (active) line(a, w-100, 10, 54, 36, 0, L"Stop", STOP);
     line(a, w-43, 10, 34, 36, 2, L"×", CLOSE);
-    wsprintfW(rate, L"Speed %s%d", reading.rate > 0 ? L"+" : L"", reading.rate);
+    if (neuralRate) {
+        int percent = tiny_percent(reading.rate);
+        wsprintfW(rate, L"%d.%02d×", percent / 100, percent % 100);
+    } else wsprintfW(rate, L"Speed %s%d", reading.rate > 0 ? L"+" : L"", reading.rate);
     line(a, 10, 54, 82, 32, 0, L"− Slower", reading.rate > -10 ? SLOWER : -1);
     line(a, 94, 54, 86, 32, 0, reading.rate ? rate : L"Normal", NORMAL);
     line(a, 182, 54, 78, 32, 0, L"Faster +", reading.rate < 10 ? FASTER : -1);
@@ -495,7 +529,10 @@ static void paint(Card *c) {
     if (c == &player) {
         paint_player(&a);
     } else {
-        line(&a, 12, 2, 235, 30, 0, c == &notice ? L"RuKeyboard" : c->text, 0);
+        BOOL showFA = c->data && c->options.language != LANG_EN &&
+                      *c->data->entries[c->page].field[FA_GLOSS];
+        line(&a, 12, 2, showFA ? 150 : 235, 30, 0, c == &notice ? L"RuKeyboard" : c->text, 0);
+        if (showFA) line(&a, 166, 2, 94, 30, 0, L"Copy فارسی", COPY_FA);
         line(&a, 318, 2, 32, 30, 2, L"×", CLOSE);
         block(dc, (RECT){1, scale(c, 34), r.right, scale(c, 34) + 1}, a.p->line);
         if (c == &notice)
@@ -528,19 +565,23 @@ static void paint(Card *c) {
             }
             if (o.pronounce)
                 line(&a, 282, 41, 64, 28, 0, L"Play", PLAYFORM);
-            paragraph(&a, gloss_y(c), 328, c->gloss, 2,
-                      *f[GLOSS] ? f[GLOSS] : L"Translation unavailable");
+            int primary = c->gloss - c->secondGloss;
+            paragraph(&a, gloss_y(c), 328, primary, 2, c->meaning);
+            if (c->secondGloss)
+                paragraph(&a, gloss_y(c) + primary, 328, c->secondGloss, 2, c->other);
             if (c->grammar)
-                paragraph(&a, gloss_y(c) + 8 + c->gloss, 328, c->grammar, 0, f[GRAMMAR]);
+                paragraph(&a, gloss_y(c) + 8 + c->gloss, 328, c->grammar, 0, c->label);
             int y = toolbar(c);
             if (c->expanded && c->example) {
                 block(dc, (RECT){1, scale(c, y + 38), r.right, scale(c, y + 38) + 1}, a.p->line);
                 paragraph(&a, y + 52, o.pronounce ? 260 : 328, c->example, 2, example);
                 if (o.pronounce)
                     line(&a, 282, y + 46, 64, 28, 0, L"Play", PLAYEXAMPLE);
-                if (c->translation)
-                    paragraph(&a, y + 52 + max(28, c->example), 328, c->translation, 0,
-                              f[TRANSLATION]);
+                int top = y + 52 + max(28, c->example);
+                int mainHeight = c->translation - c->secondTranslation;
+                if (mainHeight) paragraph(&a, top, 328, mainHeight, 0, c->caption);
+                if (c->secondTranslation)
+                    paragraph(&a, top + mainHeight, 328, c->secondTranslation, 0, c->otherCaption);
             }
             block(dc, (RECT){1, scale(c, y - 3), r.right, scale(c, y - 3) + 1}, a.p->line);
             line(&a, 7, y, 62, 32, 0, L"Copy", COPY);
@@ -587,12 +628,13 @@ static BOOL copy_text(HWND owner, LPCWSTR text) {
     return TRUE;
 }
 static void copy_entry(Card *c) {
-    WCHAR text[3200] = {0};
-    for (int i = 0; i < FIELDS; i++) {
-        LPCWSTR field = c->data->entries[c->page].field[i];
-        if (!*field || (i == GRAMMAR && !c->options.grammar) ||
-            (i >= EXAMPLE && !c->options.examples))
-            continue;
+    WCHAR text[4200] = {0};
+    WCHAR (*f)[512] = c->data->entries[c->page].field;
+    LPCWSTR parts[] = {f[FORM], f[LEMMA], c->meaning, c->other,
+                       c->options.grammar ? c->label : L"", f[EXAMPLE], c->caption, c->otherCaption};
+    for (int i = 0; i < (c->options.examples ? ARRAYSIZE(parts) : 5); i++) {
+        LPCWSTR field = parts[i];
+        if (!*field) continue;
         if (*text)
             StringCchCatW(text, ARRAYSIZE(text), L"\r\n");
         StringCchCatW(text, ARRAYSIZE(text), field);
@@ -668,6 +710,9 @@ static void action(Card *c, int id) {
         c->page = (c->page + c->data->count + (id == NEXT ? 1 : -1)) % c->data->count;
         measure_entry(c);
         position(c);
+        break;
+    case COPY_FA:
+        copy_text(c->h, c->data->entries[c->page].field[FA_GLOSS]);
         break;
     case COPY_TRANSCRIPTION:
         if (*c->transcription && copy_text(c->h, c->transcription))

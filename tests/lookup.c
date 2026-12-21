@@ -21,6 +21,19 @@ int wmain(int argc, WCHAR **argv) {
     DWORD n = GetFullPathNameW(argv[1], MAX_PATH, path, NULL);
     assert(n && n < MAX_PATH);
     DWORD clipboard = GetClipboardSequenceNumber();
+    if (argc == 3 && !wcscmp(argv[2], L"fa")) {
+        expect(L"замо́к", L"замо́к", 2);
+        assert(results.multilingual && !wcscmp(results.entries[0].field[FA_GLOSS], L"قفل"));
+        expect(L"за́мок", L"за́мок", 2);
+        assert(wcsstr(results.entries[0].field[FA_GLOSS], L"قلعه"));
+        expect(L"друзьями", L"друг", 1);
+        assert(wcsstr(results.entries[0].field[FA_GRAMMAR], L"ابزاری"));
+        assert(wcsstr(results.entries[0].field[FA_TRANSLATION], L"دوستانم"));
+        expect(L"книгу", L"кни́га", 1);
+        assert(wcsstr(results.entries[0].field[FA_GLOSS], L"کتاب"));
+        expect(L"плачу́", L"плати́ть", 2);
+        assert(wcsstr(results.entries[0].field[FA_GLOSS], L"می‌دهم"));
+    }
     if (argc == 3) {
         expect(L"читаю", L"чита́ть", 1);
         expect(L"хорошего", L"хоро́ший", 1);

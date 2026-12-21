@@ -3,15 +3,13 @@
 #include <stdint.h>
 
 typedef struct {
-    DWORD offset[7];
-} Row;
-typedef struct {
-    const Row *rows;
+    const DWORD *rows;
+    DWORD columns;
     const char *pool;
     DWORD size;
 } Table;
 static LPCSTR field(const Table *t, DWORD i, int column) {
-    DWORD pos = t->rows[i].offset[column];
+    DWORD pos = t->rows[i * t->columns + column];
     if (pos >= t->size)
         return NULL;
     LPCSTR s = t->pool + pos;
@@ -19,14 +17,17 @@ static LPCSTR field(const Table *t, DWORD i, int column) {
 }
 static LPCWSTR search(const BYTE *data, DWORD size, LPCWSTR word, LPCSTR key, Results *out) {
     LPCWSTR invalid = L"Invalid or unsupported dictionary.";
-    if (size < 12 || memcmp(data, "RUKDICT1", 8))
+    if (size < 12) return invalid;
+    out->multilingual = !memcmp(data, "RUKDICT2", 8);
+    DWORD columns = out->multilingual ? 10 : 7;
+    if (!out->multilingual && memcmp(data, "RUKDICT1", 8))
         return invalid;
     DWORD count;
     memcpy(&count, data + 8, 4);
-    if (!count || count > (size - 12) / sizeof(Row))
+    if (!count || count > (size - 12) / (columns * sizeof(DWORD)))
         return invalid;
-    DWORD start = 12 + count * sizeof(Row);
-    Table t = {(const Row *)(data + 12), (const char *)data + start, size - start};
+    DWORD start = 12 + count * (columns * sizeof(DWORD));
+    Table t = {(const DWORD *)(data + 12), columns, (const char *)data + start, size - start};
     DWORD lo = 0, hi = count;
     while (lo < hi) {
         DWORD mid = lo + (hi - lo) / 2;
@@ -51,7 +52,7 @@ static LPCWSTR search(const BYTE *data, DWORD size, LPCWSTR word, LPCSTR key, Re
             break;
         }
         Analysis a = {0};
-        for (int j = 0; j < FIELDS; j++) {
+        for (int j = 0; j < (int)columns - 1; j++) {
             LPCSTR s = field(&t, i, j + 1);
             if (!s || !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, -1, a.field[j], 512))
                 return invalid;
