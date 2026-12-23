@@ -1,0 +1,68 @@
+name: Prepare versioned offline resources
+on:
+  push:
+    branches: [build/resources-2.0.1]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release-assets
+          path: resources
+      - name: Verify original data and stage app-local Visual C++ dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dir='resources/2.0.1'
+          if (Test-Path $dir) { throw 'Published snapshots cannot be replaced' }
+          mkdir $dir
+          $base='https://github.com/StikiStock/RuKeyboard/releases/download/v2.0.0'
+          $pins=@{
+            'dictionary-en'='e119ff55358a4aa0464e453963132ed801c72912f70651d20a2318bb4ef2cc53'
+            'dictionary-fa'='e6f22f97a90bb0468a9b94e90c1452425845c928a3173c9edc1fa078aaa8922f'
+            'voices'='5b33bbd83a6c0b50107dabac350655384ba0f28cbb7d7a49b7e7d9c9299f8dd2'
+          }
+          foreach ($key in $pins.Keys) {
+            $name="RuKeyboard-$key.zip"
+            curl.exe -fsSL --retry 3 "$base/$name" -o $name
+            if ($LASTEXITCODE -or (Get-FileHash $name).Hash -ne $pins[$key]) { throw $name }
+            if ($key -ne 'voices') { Move-Item $name $dir }
+          }
+          python -m zipfile -e RuKeyboard-voices.zip .
+          if ($LASTEXITCODE) { throw 'Voice extraction failed' }
+          $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $crt=Get-Item "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC143.CRT" |
+            Sort-Object { [version]$_.Parent.Parent.Name } -Descending | Select-Object -First 1
+          if (!$crt) { throw 'VC143 redistributables missing' }
+          foreach ($dll in 'msvcp140','msvcp140_1','vcruntime140','vcruntime140_1') {
+            $file=Join-Path $crt.FullName "$dll.dll"
+            if ((Get-AuthenticodeSignature $file).Status -ne 'Valid') { throw $file }
+            Copy-Item $file TinyVoca/ -Force
+          }
+          Add-Content TinyVoca/VOICE-NOTICE.txt "`nMicrosoft Visual C++ 2015-2022 Redistributable (x64) $($crt.Parent.Parent.Name)`nCopyright (c) Microsoft Corporation. All rights reserved."
+          python tests/voice.py TinyVoca
+          if ($LASTEXITCODE) { throw 'Offline speech failed' }
+          python -m zipfile -c "$dir/RuKeyboard-voices.zip" TinyVoca
+          if ($LASTEXITCODE) { throw 'Packing failed' }
+          Get-ChildItem "$dir/*.zip" | ForEach-Object { (Get-FileHash $_).Hash.ToLower() + '  ' + $_.Name } |
+            Set-Content -Encoding ascii "$dir/checksums.txt"
+          Get-Content "$dir/checksums.txt"
+      - name: Append snapshot without rewriting earlier packs
+        shell: bash
+        working-directory: resources
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 2.0.1
+          git commit -m "Archive verified dictionaries and portable Tiny-Voca runtime for 2.0.1"
+          git push origin HEAD:release-assets
+          echo "Resource revision $(git rev-parse HEAD)"
