@@ -1,0 +1,3 @@
+e119ff55358a4aa0464e453963132ed801c72912f70651d20a2318bb4ef2cc53  RuKeyboard-dictionary-en.zip
+e6f22f97a90bb0468a9b94e90c1452425845c928a3173c9edc1fa078aaa8922f  RuKeyboard-dictionary-fa.zip
+1a41acd99ea795ff3f95802cb6165417dfbbc945d4348774382901c94a4bfec3  RuKeyboard-voices.zip
