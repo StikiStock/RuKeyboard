@@ -52,13 +52,18 @@ jobs:
       - name: Install Zig 0.13.0
         shell: pwsh
         run: |
-          $index = Invoke-RestMethod https://ziglang.org/download/index.json
-          $build = $index.'0.13.0'.'x86_64-windows'
+          $file = 'zig-windows-x86_64-0.13.0.zip'
+          $sha = 'd859994725ef9402381e557c60bb57497215682e355204d754ee3df75ee3c158'
           $zip = Join-Path $env:RUNNER_TEMP zig.zip
-          curl.exe -fsSL --retry 3 $build.tarball -o $zip
-          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $zip).Hash -ne $build.shasum) {
-            throw 'Zig download or checksum failed'
+          $verified = $false
+          foreach ($base in 'https://ziglang.org/download/0.13.0','https://pkg.hexops.org/zig','https://zigmirror.hryx.net/zig') {
+            curl.exe -fsSL --connect-timeout 12 --max-time 100 "$base/$file" -o $zip
+            if ($LASTEXITCODE -eq 0 -and (Get-FileHash $zip).Hash -eq $sha) {
+              $verified = $true
+              break
+            }
           }
+          if (!$verified) { throw 'Zig download or checksum failed' }
           tar.exe -xf $zip -C $env:RUNNER_TEMP
           if ($LASTEXITCODE -ne 0) { throw "Zig extraction failed" }
           Join-Path $env:RUNNER_TEMP 'zig-windows-x86_64-0.13.0' >> $env:GITHUB_PATH
@@ -219,7 +224,7 @@ jobs:
           test "$(gh release view --json tagName --jq .tagName)" = "$tag"
 
       - name: Refresh previous release description while preserving its original checksums
-        if: github.event.before == '07be712815d8302fee73c45014ea8c80a653ac5c'
+        if: github.event.before == 'a8bfc8f7edf3d1ea81cd5b4814ff64247ffc92e0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
