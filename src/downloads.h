@@ -16,7 +16,7 @@ static void pack_controls(HWND h) {
     SetDlgItemTextW(h,702,index==2 ? (found? L"Installed   ·   Tiny-Voca female and male voices":L"Missing   ·   Both Russian voices and their local runtime") :
         index==1 ? (found?L"Installed   ·   RuKeyboard.fa.dict":L"Missing   ·   Persian and English meanings, grammar and examples"):
                    (found?L"Installed   ·   RuKeyboard.dict":L"Missing   ·   Russian words, English meanings and grammar"));
-    SetDlgItemTextW(h,IDOK,found?L"Reinstall":L"Install");
+    SetDlgItemTextW(h,IDOK,index==2?L"Repair":found?L"Reinstall":L"Install");
     SetDlgItemTextW(h,IDCANCEL,packProcess?L"Cancel":L"Close");
     EnableWindow(GetDlgItem(h,701),!packProcess);
     EnableWindow(GetDlgItem(h,IDOK),!packProcess);
@@ -54,10 +54,10 @@ static INT_PTR CALLBACK downloads_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     if (msg==WM_INITDIALOG) {
         choices(h,701,L"Russian → English");
         choices(h,701,L"Russian → فارسی   +   English");
-        choices(h,701,L"Tiny-Voca   ·   Offline Russian speech");
+        choices(h,701,L"Repair bundled voices   ·   Tiny-Voca");
         SendDlgItemMessageW(h,701,CB_SETCURSEL,lp,0);
         pack_controls(h);
-        SetDlgItemTextW(h,704,L"Select Install to download and verify a release pack.");
+        SetDlgItemTextW(h,704,L"Choose a dictionary and select Install. Use Repair only if speech files are missing.");
         return TRUE;
     }
     if (msg==WM_TIMER && packProcess) {
@@ -82,10 +82,10 @@ static INT_PTR CALLBACK downloads_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         pack_controls(h);
         LPCWSTR result[]={L"Installed. Select the pack in Settings if you use a custom path.",
             L"Could not run the installer. Check Windows PowerShell and folder permissions.",
-            L"Release unavailable. Check your connection or try again after the 2.0 release.",
+            L"Download unavailable. Check your connection to GitHub and try again.",
             L"Installation failed. Close other copies, stop speech and check folder permissions.",
-            L"Cancelled. No changes were installed.",L"Your installed pack matches the latest release.",
-            L"Update available or installed version unknown. Reinstall to get the latest pack.",
+            L"Cancelled. No changes were installed.",L"The recorded version matches this app.",
+            L"Different or unknown version. You can keep it or install the version for this app.",
             L"Checksum mismatch. The download was discarded."};
         SetDlgItemTextW(h,704,result[code<ARRAYSIZE(result)?code:1]);
         if (!code || code==5) SendDlgItemMessageW(h,703,PBM_SETPOS,100,0);
@@ -105,12 +105,12 @@ static INT_PTR CALLBACK downloads_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     } else if (!packProcess && (id==IDOK || id==706)) {
         int i=pack_index(h);
         if (i<0 || i>2) return TRUE;
-        if (id==IDOK && has_pack(i) && MessageBoxW(h,L"Replace this local pack with the latest release?",
+        if (id==IDOK && has_pack(i) && MessageBoxW(h,L"Replace this local pack with the verified version for this app?",
             TITLE,MB_YESNO|MB_DEFBUTTON2)!=IDYES) return TRUE;
-        if (!start_pack(i,id==706)) SetDlgItemTextW(h,704,L"Cannot start Windows PowerShell. Try the manual ZIP.");
+        if (!start_pack(i,id==706)) SetDlgItemTextW(h,704,L"Cannot start Windows PowerShell. Check the app folder and permissions.");
         else {
             pack_controls(h);
-            SetDlgItemTextW(h,704,id==706?L"Checking the release…":L"Downloading from GitHub…");
+            SetDlgItemTextW(h,704,id==706?L"Checking the local version…":L"Downloading from GitHub…");
             SetTimer(h,1,160,NULL);
         }
     } else return FALSE;

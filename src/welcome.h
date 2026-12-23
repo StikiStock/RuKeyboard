@@ -55,12 +55,12 @@ static void welcome_page(HWND h,int step) {
         if (pick(dialog,313)==pick(h,802) && !(GetFileAttributesW(path)&FILE_ATTRIBUTE_DIRECTORY))
             available=TRUE;
         SetDlgItemTextW(h,805,available ? (i?L"Ready    ·    уро́к   —   درس     /     кни́га   —   کتاب":L"Ready    ·    уро́к   —   lesson     /     кни́га   —   book") :
-            L"Pack missing. Download it now or add it later. Keyboard and speech work independently.");
+            L"Optional. Choose Open downloads, then Install. Typing and speech work without a dictionary.");
     } else if (step==1) {
         SetDlgItemTextW(h,805,override?L"An external program is active. Change it in Speech → Advanced." :
             pick(h,803)==2?L"Uses your installed Windows Russian voice." : has_pack(2)?
             L"Ready    ·    Runs offline. The first preview loads the model.":
-            L"Voice pack missing. Download the voices or select Windows SAPI.");
+            L"Voice files missing. Choose Open downloads, then Repair, or use Windows SAPI.");
     }
 }
 static INT_PTR CALLBACK welcome_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {

@@ -5,7 +5,7 @@ These optional tools are part of the Windows x64 source build. The
 
 ## Offline speech
 
-The standard edition defaults to **Tiny-Voca — Female** on a fresh profile and
+RuKeyboard defaults to **Tiny-Voca — Female** on a fresh profile and
 after a reset. Existing named Windows SAPI voice preferences survive upgrades.
 Switch between both neural voices and Windows SAPI under **Settings → Speech**.
 A trusted external program, when enabled, overrides this choice.
@@ -158,7 +158,7 @@ until its provider returns. Late results are discarded. Restart the
 app if a provider remains stuck. Windows can restrict elevated apps, browsers
 and custom editors. Use a trusted local dictionary and trusted offline voices.
 Desktop voices receive plain text through SAPI. Third-party voice engines
-run their own code. The Lite archive omits the neural model.
+run their own code.
 
 Windows Settings → Time & language → Speech or Language options can install
 Russian speech support. Some Windows voices are visible only to modern speech

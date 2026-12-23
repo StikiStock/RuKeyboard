@@ -3,7 +3,13 @@ $ErrorActionPreference = 'Stop'
 $root = [Environment]::CurrentDirectory
 $bar = Join-Path $root ('rkpack-' + $PID + '.progress')
 $stage = Join-Path $root ('.rk-' + [guid]::NewGuid().ToString('N'))
-$base = 'https://github.com/StikiStock/RuKeyboard/releases/latest/download/'
+$base = 'https://raw.githubusercontent.com/StikiStock/RuKeyboard/f9e9ff914d46442223f411362ddf92069680bfb6/2.0.1/'
+# Same order as the native dialog. Trust the embedded pins, not remote metadata.
+$digest = @(
+    'e119ff55358a4aa0464e453963132ed801c72912f70651d20a2318bb4ef2cc53',
+    'e6f22f97a90bb0468a9b94e90c1452425845c928a3173c9edc1fa078aaa8922f',
+    '1a41acd99ea795ff3f95802cb6165417dfbbc945d4348774382901c94a4bfec3'
+)[$pack]
 $archive = @('RuKeyboard-dictionary-en.zip','RuKeyboard-dictionary-fa.zip','RuKeyboard-voices.zip')[$pack]
 $target = @('RuKeyboard.dict','RuKeyboard.fa.dict','TinyVoca')[$pack]
 $dest = Join-Path $root $target
@@ -64,7 +70,7 @@ function InstallPack($zip,$digest) {
             }
         }
     } else {
-        foreach ($part in 'python.exe','worker.py','model/model.onnx','model/omograph.onnx','model/model.json') {
+        foreach ($part in 'python.exe','msvcp140.dll','msvcp140_1.dll','vcruntime140.dll','vcruntime140_1.dll','worker.py','model/model.onnx','model/omograph.onnx','model/model.json') {
             if (![IO.File]::Exists((Join-Path $source $part))) { throw 'format' }
         }
     }
@@ -85,27 +91,22 @@ function InstallPack($zip,$digest) {
 }
 $code=1
 try {
-    Add-Type -AssemblyName System.Net.Http
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $null = [IO.Directory]::CreateDirectory($stage)
-    $client = New-Object Net.Http.HttpClient
-    $client.Timeout = [TimeSpan]::FromSeconds(30)
-    $client.DefaultRequestHeaders.UserAgent.ParseAdd('RuKeyboard/2.0')
-    $manifest=Join-Path $stage 'checksums.txt'
-    $zip=Join-Path $stage $archive
-    $code=2
     ProgressValue 0
-    FetchPack $client ($base+'checksums.txt') $manifest 64KB
-    $pattern='^([a-fA-F0-9]{64}) +'+[regex]::Escape($archive)+'$'
-    $matchesFound=@([IO.File]::ReadAllLines($manifest) | Where-Object { $_ -cmatch $pattern })
-    if ($matchesFound.Count -ne 1) { throw 'manifest' }
-    $digest=[regex]::Match($matchesFound[0],$pattern).Groups[1].Value
     if ($checkOnly) {
         $code=6
-        if ([IO.File]::Exists($receipt) -and [IO.File]::ReadAllText($receipt) -eq $digest -and (Test-Path -LiteralPath $dest)) { $code=5 }
+        if ([IO.File]::Exists($receipt) -and [IO.File]::ReadAllText($receipt).Trim() -eq $digest -and (Test-Path -LiteralPath $dest)) { $code=5 }
     } else {
-        FetchPack $client ($base+$archive) $zip 192MB
+        Add-Type -AssemblyName System.Net.Http
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $null = [IO.Directory]::CreateDirectory($stage)
+        $client = New-Object Net.Http.HttpClient
+        $client.Timeout = [TimeSpan]::FromSeconds(30)
+        $client.DefaultRequestHeaders.UserAgent.ParseAdd('RuKeyboard/2.0.1')
+        $zip=Join-Path $stage $archive
+        $code=2
+        $limit = if ($pack -eq 2) { 96MB } else { 24MB }
+        FetchPack $client ($base+$archive) $zip $limit
         $code=3
         InstallPack $zip $digest
         $code=0

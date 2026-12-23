@@ -5,15 +5,9 @@
   </picture>
   <h1>RuKeyboard</h1>
   <p><strong>Type Russian on your own keyboard, look up a word, and hear it in a sentence.</strong></p>
-  <p>Windows 10/11 x64 · Portable · Offline</p>
+  <p>Native Windows 10/11 app · Portable · Offline speech and lookup</p>
   <p>
-    <strong><a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">Download with voices</a></strong>
-    &nbsp; · &nbsp;
-    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-lite-x64.zip">Lite</a>
-    &nbsp; · &nbsp;
-    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary-fa.zip">روسی به فارسی</a>
-    &nbsp; · &nbsp;
-    <a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-dictionary-en.zip">English dictionary</a>
+    <strong><a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">Download for Windows x64</a></strong>
   </p>
   <p><a href="#ru-bind">RU Bind</a> &nbsp; · &nbsp; <a href="#ruhover">RuHover</a> &nbsp; · &nbsp; <a href="#ruspeak">RuSpeak</a> &nbsp; · &nbsp; <a href="#themes-and-handwriting">Themes</a></p>
 </div>
@@ -27,23 +21,31 @@
 
 ## Get started
 
-Extract the app ZIP and run **RuKeyboard.exe**. Leave Windows set to English. Click in your editor, then click any Cyrillic letter on the floating keyboard to type it at the cursor.
+1. Download **RuKeyboard-windows-x64.zip** using the button above.
+2. Right-click the ZIP, choose **Extract All** and pick a folder you can write to, such as Documents.
+3. Open the extracted folder and double-click **RuKeyboard.exe**. Keep the **TinyVoca** folder beside it. Both Russian voices and their runtime are included.
 
-The standard ZIP includes two **Tiny-Voca** Russian voices. Keep the whole `TinyVoca` folder next to the EXE. Lite can use an installed Russian SAPI voice or you can add the [voice pack](https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-voices.zip) later.
+Leave Windows set to English. Click in your editor, then click a Cyrillic letter on the floating keyboard to type it at the cursor. Speech starts on demand. You only need internet to add a dictionary or repair the voices.
 
 On a fresh install, **Launch on startup** and **Minimize to tray on close** are enabled. RuKeyboard starts in the tray at Windows sign-in. Click the tray icon to reopen it or right-click and choose **Exit** to quit. Change either setting in **Settings → General**. Upgrades keep your preferences.
 
 ### First launch
 
-1. **Dictionary** — Choose English, فارسی or both. **Open downloads** installs the dictionary you choose. To save your last 100 lookups on this device, enable history.
-2. **Speech** — Choose a voice and click **Listen**. Lite users can install both neural voices here.
+1. **Dictionary** — Choose English, فارسی or both. For RuHover, click **Open downloads → Install**. You can skip this step and add a dictionary later. To save your last 100 lookups on this device, enable history.
+2. **Speech** — Choose a voice and click **Listen**. Tiny-Voca Female is selected by default.
 3. **Shortcuts** — Choose your tools, review startup and tray settings, then click **Finish**. RU Bind starts in its off state even with the shortcut enabled.
 
 **Skip setup** keeps the original preferences. To run it again, right-click the tray icon or keyboard header and choose **Welcome setup**. Existing users can open it the same way.
 
-**Downloads** is also in **Settings → General**. Install one pack at a time or check a managed pack for updates. The app contacts GitHub only on request, checks the ZIP against the release SHA-256 list and installs it beside the EXE. This requires Windows PowerShell, internet and a writable folder. Stop speech before replacing the voices. If the voice files are in use, restart the app and install before playing audio. Manual ZIP installation remains available.
+### Optional dictionaries
 
-**For manual RuHover installation**, extract a dictionary beside the EXE. Choose `RuKeyboard.fa.dict` for Persian or bilingual cards, or `RuKeyboard.dict` for English. The Persian pack contains English glosses too. RU Bind and RuSpeak work without a dictionary.
+Open **Settings → General → Downloads**. Choose **Russian → English** or **Russian → فارسی + English** and click **Install**. The Persian pack includes English meanings. For Persian only, choose **فارسی** in Dictionary settings and clear **English fallback**. RU Bind and RuSpeak work without a dictionary.
+
+برای نصب فرهنگ روسی به فارسی، در بخش **Downloads** بستهٔ **فارسی + English** را انتخاب کنید و **Install** را بزنید. برای نمایش معنی فقط به فارسی، در تنظیمات فرهنگ لغت گزینهٔ **فارسی** را انتخاب کنید و تیک **English fallback** را بردارید.
+
+Downloads use Windows PowerShell and contact GitHub on request. RuKeyboard verifies each archive against a SHA-256 value built into the app. **Check version** compares the saved installation record with this version’s pack. A manually installed dictionary may show an unknown version and still work.
+
+**Upgrading from 2.0.0?** Choose **Exit** from the tray and extract the new ZIP into the same folder. Replace the app files and keep your settings, vocabulary and dictionaries. The old download manager depends on files that are no longer on the latest release. Use 2.0.1 or later for new downloads.
 
 | Feature | Shortcut | To get started |
 | :--- | :--- | :--- |
@@ -162,8 +164,8 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 <summary><strong>Dictionary missing, duplicate files or no Russian voice</strong></summary>
 
 - If Windows renamed your full dictionary to `RuKeyboard(2).dict`, select that file in **Settings → Dictionary → Browse**. You can keep it in any folder.
-- If Tiny-Voca is marked missing, extract the complete standard ZIP or the voice pack. If the model cannot start, the app can use a Russian SAPI voice.
-- **Test** previews the selected engine without SAPI fallback. If Tiny-Voca fails with the complete voice pack, check the audio device and the [Microsoft Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+- If Tiny-Voca is missing, extract the entire app ZIP again or choose **Downloads → Repair bundled voices → Repair** before playing audio. If the model cannot start, the app can use a Russian SAPI voice.
+- **Test** previews the selected engine without SAPI fallback. If the preview fails, check your audio device and make sure the entire TinyVoca folder was extracted.
 - If the SAPI list is empty, check that a Russian desktop SAPI voice is installed, then choose **Refresh** and **Test** in **Settings → Speech**. Some Windows voices are unavailable to desktop SAPI.
 - If the playback bar is hidden, enable **Show controls and retain text until closed** under **Speech**.
 
@@ -185,10 +187,10 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 
 Choose **Exit** from the tray, then extract the entire app ZIP. Keep your dictionaries and `RuKeyboard.ini`. A named SAPI voice or enabled external override stays selected on upgrade. Settings live beside the executable or in `%LOCALAPPDATA%` if the folder is read-only. Disable **Launch on startup** before moving the executable.
 
-The executable is unsigned. To check your download, run this in PowerShell in the extracted folder and compare the hash with the executable’s SHA-256 on the [release page](https://github.com/StikiStock/RuKeyboard/releases/latest).
+The executable is unsigned. To check your download, run this in PowerShell in your download folder and compare the hash with the ZIP’s SHA-256 on the [release page](https://github.com/StikiStock/RuKeyboard/releases/latest).
 
 ```powershell
-Get-FileHash .\RuKeyboard.exe -Algorithm SHA256
+Get-FileHash .\RuKeyboard-windows-x64.zip -Algorithm SHA256
 ```
 
 </details>
@@ -210,7 +212,7 @@ build.cmd
 
 The result is `src\RuKeyboard.exe`. For local RuHover tests, copy the [small starter dictionary](data/RuKeyboard.dict) beside it. Use `build.cmd test` for `RuKeyboardTest.exe` with its own INI. Exit the regular copy first to free the global shortcuts.
 
-For the standard build, run `python tools/voice_pack.py src/TinyVoca downloads` from the repository root with Python and pip installed. This downloads and verifies the Windows runtime, dependencies and model files. Users of the packaged app do not need to install Python.
+For the same offline voices as the published app, open **Downloads → Repair bundled voices → Repair** in your build. See [Packaging and resource updates](docs/Distribution.md) for the release checks and upstream model build.
 
 [Releases](https://github.com/StikiStock/RuKeyboard/releases/latest) · [Website](https://stikistock.github.io/RuKeyboard/) · [User guide](docs/Guide.txt) · [Dictionary build and format](data/README.md) · [Speech and selection details](docs/Experimental.md) · [Windows checks](.github/workflows/windows-check.yml)
 
