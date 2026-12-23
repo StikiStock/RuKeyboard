@@ -13,6 +13,8 @@ function Run-Pack([int]$index,[int]$check,[int]$expected) {
     $psi.Arguments='-NoProfile -NonInteractive -Command "' + '$pack=' + $index + ';$checkOnly=' + $check + ';' + [Environment]::NewLine + $script + '"'
     $proc=[Diagnostics.Process]::Start($psi)
     $proc.WaitForExit()
+    # The native dialog removes the helper's progress file after each run.
+    [IO.File]::Delete((Join-Path $dir.FullName ("rkpack-" + $proc.Id + ".progress")))
     if ($proc.ExitCode -ne $expected) { throw "Pack $index returned $($proc.ExitCode), expected $expected" }
 }
 if ($LiveRoot) {

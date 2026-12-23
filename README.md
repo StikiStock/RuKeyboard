@@ -23,29 +23,27 @@
 
 1. Download **RuKeyboard-windows-x64.zip** using the button above.
 2. Right-click the ZIP, choose **Extract All** and pick a folder you can write to, such as Documents.
-3. Open the extracted folder and double-click **RuKeyboard.exe**. Keep the **TinyVoca** folder beside it. Both Russian voices and their runtime are included.
+3. Open the extracted folder and double-click **RuKeyboard.exe**. Keep the **TinyVoca** folder beside it. Both dictionaries, both Russian voices and their runtime are included.
 
-Leave Windows set to English. Click in your editor, then click a Cyrillic letter on the floating keyboard to type it at the cursor. Speech starts on demand. You only need internet to add a dictionary or repair the voices.
+Leave Windows set to English. Click in your editor, then click a Cyrillic letter on the floating keyboard to type it at the cursor. Speech starts on demand. Typing, lookup and speech work offline from the first launch.
 
 On a fresh install, **Launch on startup** and **Minimize to tray on close** are enabled. RuKeyboard starts in the tray at Windows sign-in. Click the tray icon to reopen it or right-click and choose **Exit** to quit. Change either setting in **Settings → General**. Upgrades keep your preferences.
 
 ### First launch
 
-1. **Dictionary** — Choose English, فارسی or both. For RuHover, click **Open downloads → Install**. You can skip this step and add a dictionary later. To save your last 100 lookups on this device, enable history.
+1. **Dictionary** — Choose English, فارسی or both. Both dictionaries are ready to use. To save your last 100 lookups on this device, enable history.
 2. **Speech** — Choose a voice and click **Listen**. Tiny-Voca Female is selected by default.
 3. **Shortcuts** — Choose your tools, review startup and tray settings, then click **Finish**. RU Bind starts in its off state even with the shortcut enabled.
 
 **Skip setup** keeps the original preferences. To run it again, right-click the tray icon or keyboard header and choose **Welcome setup**. Existing users can open it the same way.
 
-### Optional dictionaries
+### Dictionaries and repairs
 
-Open **Settings → General → Downloads**. Choose **Russian → English** or **Russian → فارسی + English** and click **Install**. The Persian pack includes English meanings. For Persian only, choose **فارسی** in Dictionary settings and clear **English fallback**. RU Bind and RuSpeak work without a dictionary.
-
-برای نصب فرهنگ روسی به فارسی، در بخش **Downloads** بستهٔ **فارسی + English** را انتخاب کنید و **Install** را بزنید. برای نمایش معنی فقط به فارسی، در تنظیمات فرهنگ لغت گزینهٔ **فارسی** را انتخاب کنید و تیک **English fallback** را بردارید.
+Choose English, Persian or both in **Settings → Dictionary**. Use **Settings → General → Downloads** only to restore missing or damaged files.
 
 Downloads use Windows PowerShell and contact GitHub on request. RuKeyboard verifies each archive against a SHA-256 value built into the app. **Check version** compares the saved installation record with this version’s pack. A manually installed dictionary may show an unknown version and still work.
 
-**Upgrading from 2.0.0?** Choose **Exit** from the tray and extract the new ZIP into the same folder. Replace the app files and keep your settings, vocabulary and dictionaries. The old download manager depends on files that are no longer on the latest release. Use 2.0.1 or later for new downloads.
+**Upgrading?** Exit from the tray and extract the whole ZIP into the existing folder. Keep your settings and vocabulary. Back up any modified dictionaries first, since the ZIP now contains both default files.
 
 | Feature | Shortcut | To get started |
 | :--- | :--- | :--- |
@@ -68,13 +66,22 @@ Choose your layout in **Settings → Keyboard**. On Phonetic, <kbd>W</kbd> gives
 
 **Mark the stress** by pressing <kbd>&#92;</kbd> immediately after a vowel, as in **молоко́**. On screen, click **Ударение** instead.
 
-Press **Ctrl+Alt+R** again to return to normal typing. **Ctrl+Alt+K** hides the keyboard and suspends RU Bind until you bring it back. Each launch starts with RU Bind off.
+Press **Ctrl+Alt+R** again to return to normal typing. **Ctrl+Alt+K** hides the keyboard and, by default, suspends RU Bind until you bring it back. Each launch starts with RU Bind off.
+
+### Playing DDNet
+
+Open **Settings → Keyboard** and enable either option, then click **Save**.
+
+- **Keep RU Bind active in tray** lets you hide with **Ctrl+Alt+K** and toggle Russian typing with **Ctrl+Alt+R** without showing the keyboard. Check the tray menu for its current state.
+- **DDNet chat mode** passes physical keys through during play in **DDNet.exe**. With RU Bind on, press **T**, **Y** or **Enter** to start chat. Type Russian, then press **Enter** to send or **Esc** to cancel. Release movement keys before typing. The app infers chat from default keys. If custom bindings, menus or focus changes confuse it, press **Esc** to reset.
+
+Use windowed or borderless mode for the floating keyboard. RuKeyboard raises it when DDNet gains focus, but exclusive fullscreen can cover desktop windows.
 
 ## RuHover
 
 Choose **Settings → Dictionary → فارسی** for Persian, **فارسی + English** to compare both languages, or **English**. Set grammar and example translations separately or let them follow the dictionary. **Copy فارسی** copies only the Persian meaning. This learner edition has partial coverage and includes automatic matches. Clear **English fallback** in Persian mode to hide English when a translation is missing.
 
-برای فعال کردن فرهنگ روسی به فارسی، فایل `RuKeyboard.fa.dict` را کنار برنامه قرار دهید. در تنظیمات بخش Dictionary، گزینهٔ Enable RuHover را فعال کنید، زبان فارسی را انتخاب کنید و Save را بزنید. یک واژهٔ روسی را انتخاب کنید و Ctrl+Alt+D را فشار دهید.
+برای فعال کردن فرهنگ روسی به فارسی، در تنظیمات بخش Dictionary، گزینهٔ Enable RuHover را فعال کنید، زبان فارسی را انتخاب کنید و Save را بزنید. یک واژهٔ روسی را انتخاب کنید و Ctrl+Alt+D را فشار دهید.
 
 | Russian | فارسی | English |
 | --- | --- | --- |
@@ -197,7 +204,7 @@ Get-FileHash .\RuKeyboard-windows-x64.zip -Algorithm SHA256
 
 ## Privacy
 
-**Turn off RU Bind before entering passwords.** Its key highlights are visible to anyone watching the screen. The Windows keyboard hook runs only while RU Bind is active and visible. RuKeyboard doesn’t log or transmit keystrokes.
+**Turn off RU Bind before entering passwords.** Its key highlights are visible to anyone watching the screen. The Windows keyboard hook runs while RU Bind is active, including while hidden if you opt in to tray typing. RuKeyboard doesn’t log or transmit keystrokes.
 
 RuHover and RuSpeak start disabled until enabled in setup or Settings. The local vocabulary file (`RuKeyboard.ini.words`) is unencrypted. Keep it private when copying a portable installation. They request selected text through Windows UI Automation when you invoke them. Copying and pasting are explicit actions. The default speech worker runs locally. It keeps recent single-word audio in memory and exits when idle. An [optional external speech program](docs/Experimental.md) receives the text you select and may send it online.
 

@@ -57,7 +57,7 @@ static INT_PTR CALLBACK downloads_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         choices(h,701,L"Repair bundled voices   ·   Tiny-Voca");
         SendDlgItemMessageW(h,701,CB_SETCURSEL,lp,0);
         pack_controls(h);
-        SetDlgItemTextW(h,704,L"Choose a dictionary and select Install. Use Repair only if speech files are missing.");
+        SetDlgItemTextW(h,704,L"Both dictionaries and voices are included. Reinstall only if needed.");
         return TRUE;
     }
     if (msg==WM_TIMER && packProcess) {

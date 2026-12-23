@@ -54,9 +54,11 @@ static void welcome_page(HWND h,int step) {
         GetDlgItemTextW(dialog,302,path,MAX_PATH);
         if (pick(dialog,313)==pick(h,802) && !(GetFileAttributesW(path)&FILE_ATTRIBUTE_DIRECTORY))
             available=TRUE;
+        ShowWindow(GetDlgItem(h,806),available ? SW_HIDE : SW_SHOWNA);
         SetDlgItemTextW(h,805,available ? (i?L"Ready    ·    уро́к   —   درس     /     кни́га   —   کتاب":L"Ready    ·    уро́к   —   lesson     /     кни́га   —   book") :
-            L"Optional. Choose Open downloads, then Install. Typing and speech work without a dictionary.");
+            L"Dictionary missing. Choose Open downloads, then Install. Typing and speech work without a dictionary.");
     } else if (step==1) {
+        ShowWindow(GetDlgItem(h,806),has_pack(2) || override || pick(h,803)==2 ? SW_HIDE : SW_SHOWNA);
         SetDlgItemTextW(h,805,override?L"An external program is active. Change it in Speech → Advanced." :
             pick(h,803)==2?L"Uses your installed Windows Russian voice." : has_pack(2)?
             L"Ready    ·    Runs offline. The first preview loads the model.":

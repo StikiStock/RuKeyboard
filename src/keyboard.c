@@ -65,7 +65,7 @@ static int iconSize, headerVariant;
 enum { MIN_OPACITY = 20, LIGHT_ICON = 2, DARK_ICON = 3 };
 typedef struct {
     int opacity, zoom, hints;
-    BOOL opaqueHover, lockMove, lockSize, snap, sounds, hideOnClose, punctuation;
+    BOOL opaqueHover, lockMove, lockSize, snap, sounds, hideOnClose, punctuation, trayBind, ddnet;
 } Options;
 static Options options, previousOptions;
 static UINT dpi = 96;
@@ -384,7 +384,7 @@ static void choices(HWND h, int id, LPCWSTR name) {
 #include "downloads.h"
 static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
-                                  {213, 212, 238, 222, 223, 224, 233, 225, 234, 235, 239},
+                                  {213, 212, 238, 222, 223, 242, 243, 233, 225, 234, 235, 239},
                                   {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237, 240, 241},
                                   {300,301,302,303,304,305,306,308,309,310,311,312,313,314,315,316},
                                   {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337}};
@@ -446,6 +446,8 @@ static void syncLayout(HWND h) {
     SetDlgItemTextW(h, 238, mapping.hasCustom ? L"Edit custom…" : L"Customize…");
 }
 static void syncOptions(HWND h) {
+    CheckDlgButton(h, 242, options.trayBind);
+    CheckDlgButton(h, 243, options.ddnet);
     CheckDlgButton(h, 239, options.punctuation);
     CheckDlgButton(h, 233, options.sounds);
     CheckDlgButton(h, 221, options.opaqueHover);
@@ -557,6 +559,7 @@ static BOOL stageSettings(WCHAR *path, WORD show, WORD mode) {
         return FALSE;
     const struct { LPCWSTR name; int value; } values[] = {
         {L"HideOnClose", options.hideOnClose}, {L"Opacity", options.opacity}, {L"Sounds", options.sounds},
+        {L"TrayBind", options.trayBind}, {L"DDNetChat", options.ddnet},
         {L"Punctuation", options.punctuation},
         {L"Hover", options.opaqueHover}, {L"LetterSize", options.zoom},
         {L"Hints", options.hints}, {L"Snap", options.snap}, {L"LockMove", options.lockMove},
@@ -633,6 +636,7 @@ static BOOL commitSettings(HWND h, WORD show, WORD mode) {
     warn(h, error);
     return FALSE;
 }
+static void syncBindOptions(void);
 static void finishSettings(HWND h, BOOL save) {
     if (!save) {
         options = previousOptions;
@@ -817,11 +821,16 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             preview(h);
             if (!features_prepare(h, k, nextMode))
                 return TRUE;
+            options.trayBind = IsDlgButtonChecked(h, 242) == BST_CHECKED;
+            options.ddnet = IsDlgButtonChecked(h, 243) == BST_CHECKED;
             if (!commitSettings(h, k, nextMode)) {
+                options.trayBind = previousOptions.trayBind;
+                options.ddnet = previousOptions.ddnet;
                 features_rollback();
                 return TRUE;
             }
             features_commit();
+            syncBindOptions();
             finishSettings(h, TRUE);
             return TRUE;
         }
@@ -883,6 +892,54 @@ static BOOL isHeld(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
 static BOOL bypassModifiers(void) {
     return isHeld(VK_CONTROL) || isHeld(VK_MENU) || isHeld(VK_LWIN) || isHeld(VK_RWIN);
 }
+// Track foreground changes outside the keyboard hook. No polling or game memory access.
+static HWINEVENTHOOK foregroundHook;
+static HWND gameWindow;
+static BOOL gameChat;
+static void raiseKeyboard(void) {
+    if (IsWindowVisible(mainWin) && !dialog && !IsIconic(mainWin))
+        SetWindowPos(mainWin, HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+}
+static BOOL isDDNet(HWND window) {
+    DWORD pid = 0;
+    if (!window || !GetWindowThreadProcessId(window, &pid) || pid == GetCurrentProcessId())
+        return FALSE;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return FALSE;
+    WCHAR path[1024];
+    DWORD size = ARRAYSIZE(path);
+    BOOL ok = QueryFullProcessImageNameW(process, 0, path, &size);
+    CloseHandle(process);
+    WCHAR *leaf = ok ? wcsrchr(path, L'\\') : NULL;
+    return leaf && !lstrcmpiW(leaf + 1, L"DDNet.exe");
+}
+static void CALLBACK foregroundChanged(HWINEVENTHOOK hook, DWORD event, HWND window,
+                                      LONG object, LONG child, DWORD thread, DWORD time) {
+    if (!options.ddnet || hook != foregroundHook || window != GetForegroundWindow()) return;
+    if (gameWindow == window) return;
+    gameChat = FALSE;
+    gameWindow = isDDNet(window) ? window : NULL;
+    if (gameWindow) raiseKeyboard();
+}
+static void syncBindOptions(void) {
+    gameChat = FALSE;
+    gameWindow = NULL;
+    if (foregroundHook) UnhookWinEvent(foregroundHook);
+    foregroundHook = NULL;
+    if (options.ddnet) {
+        foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+            NULL, foregroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT);
+        if (foregroundHook)
+            foregroundChanged(foregroundHook, 0, GetForegroundWindow(), 0, 0, 0, 0);
+        else
+            warn(mainWin, L"DDNet detection failed. Turn off RU Bind before playing.");
+    }
+}
+static void bindTip(void) {
+    lstrcpyW(tray.szTip, physicalHook ? TITLE L"  ·  RU Bind ON" : TITLE);
+    if (added) Shell_NotifyIconW(NIM_MODIFY, &tray);
+}
 // This callback translates letters, punctuation and the combining stress mark. No text is collected.
 // Rendering and audio are dispatched after the hook returns.
 static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
@@ -898,7 +955,7 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
         scan = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
     HWND fg = GetForegroundWindow();
     BOOL skip = menuActive || recording || !fg || fg == mainWin || fg == dialog ||
-                !IsWindowVisible(mainWin) || (dialog && GetAncestor(fg, GA_ROOTOWNER) == mainWin);
+                (!options.trayBind && !IsWindowVisible(mainWin)) || (dialog && GetAncestor(fg, GA_ROOTOWNER) == mainWin);
     if (vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_SHIFT) {
         UINT side = vk == VK_RSHIFT || (vk == VK_SHIFT && scan == 0x36) ? 2 : 1;
         if (!up && (shiftsHeld & side))
@@ -939,6 +996,24 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
         modeId && vk == LOBYTE(modeKey) && (HIBYTE(modeKey) & ~HOTKEYF_EXT) == shiftFlag;
     BOOL bypass = skip || bypassModifiers() || (key->flags & LLKHF_ALTDOWN) ||
                   showChord || modeChord;
+    // Keep each physical press on one route through release, even across a chat boundary.
+    // DDNet chat is inferred from its default shortcuts, not from the contents of the game.
+    if (options.ddnet && fg && fg == gameWindow && !gameChat && routes[scan] == TRANSLATED)
+        return 1; // Ignore lingering repeats from chat until the original release.
+    if (options.ddnet && fg && fg == gameWindow && routes[scan] != TRANSLATED) {
+        BOOL enter = vk == VK_RETURN;
+        if (!bypass && (!hardwareShift || gameChat)) {
+            if (vk == VK_ESCAPE) gameChat = FALSE;
+            else if (enter) gameChat = !gameChat;
+            else if (vk == 'T' || vk == 'Y') {
+                if (!gameChat) {
+                    gameChat = TRUE;
+                    goto forward;
+                }
+            }
+        }
+        if (!gameChat || enter || vk == VK_ESCAPE) goto forward;
+    }
     if (vk == VK_SPACE || vk == VK_BACK || vk == VK_RETURN) {
         if (bypass)
             return CallNextHookEx(NULL, code, event, data);
@@ -1000,6 +1075,8 @@ static void suspendPhysical(void) {
     if (physicalHook)
         UnhookWindowsHookEx(physicalHook);
     physicalHook = NULL;
+    gameChat = FALSE;
+    bindTip();
     shiftsHeld = 0;
     hardwareShift = hardwareCaps = backHeld = FALSE;
     ZeroMemory(routes, sizeof(routes));
@@ -1019,6 +1096,8 @@ static void setPhysical(BOOL on) {
             warn(mainWin, L"Could not enable physical keyboard mode. Normal typing is unchanged.");
         }
     }
+    bindTip();
+    if (physicalHook) raiseKeyboard();
     refreshLayout();
 }
 
@@ -1027,7 +1106,7 @@ static void setPhysical(BOOL on) {
 static void hideKeyboard(void) {
     KillTimer(mainWin, 2);
     edge = 0;
-    suspendPhysical();
+    if (!options.trayBind) suspendPhysical();
     if (dialog) {
         recording = FALSE;
         showKey(dialog, candidate);
@@ -1071,6 +1150,7 @@ static void menu(void) {
     POINT p;
     GetCursorPos(&p);
     AppendMenuW(m, MF_STRING, 1, IsWindowVisible(mainWin) ? L"Hide keyboard" : L"Show keyboard");
+    AppendMenuW(m, MF_STRING | (physicalHook ? MF_CHECKED : 0) | (editor ? MF_GRAYED : 0), 14, L"RU Bind");
     AppendMenuW(m, MF_STRING, 2, L"Settings…");
     features_menu(m);
     AppendMenuW(m, MF_STRING, 11, L"Vocabulary…");
@@ -1098,6 +1178,11 @@ static void menu(void) {
         SetForegroundWindow(prev);
     if (cmd == 1)
         toggle();
+    if (cmd == 14) {
+        BOOL enable = !physicalHook;
+        if (!options.trayBind && !IsWindowVisible(mainWin)) toggle();
+        setPhysical(enable);
+    }
     if (cmd == 2)
         settings();
     if (cmd == 11) vocabulary(mainWin);
@@ -2076,9 +2161,9 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CAPTURECHANGED:
     case WM_SHOWWINDOW:
         if (msg == WM_SHOWWINDOW && h == mainWin) {
-            if (!wp)
+            if (!wp && !options.trayBind)
                 suspendPhysical();
-            else if (!editor && physicalWanted && !physicalHook)
+            else if (wp && !editor && physicalWanted && !physicalHook)
                 setPhysical(TRUE);
         }
         stopBackspace(h);
@@ -2231,7 +2316,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             menu();
         return 0;
     case PHYSICAL_FEEDBACK:
-        if (physicalHook) {
+        if (physicalHook && IsWindowVisible(h)) {
             if (wp && wp < 64) {
                 highlightUntil[wp] = GetTickCount() + 115;
                 SetTimer(h, LIGHT_TIMER, 120, NULL);
@@ -2277,7 +2362,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 showKey(dialog, modeKey);
                 return 0;
             }
-            if (!IsWindowVisible(h)) {
+            if (!IsWindowVisible(h) && !options.trayBind) {
                 physicalWanted = FALSE;
                 toggle();
                 setPhysical(TRUE);
@@ -2319,6 +2404,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_DESTROY:
         KillTimer(h, 1);
         KillTimer(h, 2);
+        if (foregroundHook) UnhookWinEvent(foregroundHook);
         suspendPhysical();
         features_shutdown();
         setModeKey(0);
@@ -2389,7 +2475,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
                         !!readInt(L"Snap", 0),
                         !!readInt(L"Sounds", 0),
                         !!readInt(L"HideOnClose", 0),
-                        !!readInt(L"Punctuation", 0)};
+                        !!readInt(L"Punctuation", 0),
+                        !!readInt(L"TrayBind", 0), !!readInt(L"DDNetChat", 0)};
     theme = limit(readInt(L"Theme", 0), 0, SYSTEM_THEME);
     int savedFont = readInt(L"Font", 0);
     for (int i = 0; i < ARRAYSIZE(fontIds); i++)
@@ -2448,6 +2535,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     }
     updateTips(mainWin);
     features_init(mainWin, ini, exe);
+    syncBindOptions();
     // Register once, after a successful launch. Never restore a removed entry
     // on subsequent runs or take over a different portable installation.
     if (freshProfile &&

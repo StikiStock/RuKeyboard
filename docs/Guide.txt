@@ -4,7 +4,7 @@ RuKeyboard for Windows 10 and 11 (x64)
 Right-click RuKeyboard-windows-x64.zip and choose Extract All. Choose a
 folder you can write to, then open it and double-click RuKeyboard.exe.
 Keep TinyVoca beside the app. Both offline voices, Python and the Visual
-C++ runtime files are included. The EXE is unsigned.
+C++ runtime files are included, along with both dictionaries. The EXE is unsigned.
 The visual reference was the keyboard at en.openrussian.org.
 
 Settings
@@ -103,9 +103,20 @@ Shift+1 (!), Shift+4 (;) and Shift+7 (:). Press backslash after a vowel
 for a combining stress mark. Holding backslash adds only one mark.
 These bindings use US key positions on all three layouts.
 
-RuKeyboard uses a Windows keyboard hook only while physical mode is on
-and the window is visible. Hiding suspends it until the keyboard is shown.
-Using the mode shortcut while hidden shows the keyboard in RU mode.
+Settings > Keyboard has two optional modes. Both start unchecked.
+
+Keep RU Bind active in tray lets you hide the keyboard with Ctrl+Alt+K
+and switch RU Bind on or off with Ctrl+Alt+R while hidden. The tray menu
+shows its state. Otherwise hiding suspends the keyboard hook and the
+mode shortcut brings the keyboard back.
+
+DDNet chat mode passes real keys through to DDNet.exe during play.
+Enable RU Bind, then open chat with T, Y or Enter. Release movement keys
+before typing. Enter sends and Esc cancels. This uses default keys, not
+game state. Custom bindings, focus changes or menus can interrupt it.
+Press Esc to reset. For the floating keyboard, use a borderless or
+windowed game. Exclusive fullscreen can cover desktop windows.
+
 Exiting removes the mapping. Each new session starts with the mode off.
 The shortcut preference is saved. Typed text is never saved or sent online.
 
@@ -125,8 +136,9 @@ Skip setup leaves preferences unchanged. Downloads are independent and
 stay installed. Right-click the tray icon or keyboard header to reopen
 Welcome setup. Close Settings first.
 
-Open Downloads from setup, the tray menu or Settings > General. Choose
-English or Persian with English and click Install. The app downloads the
+Both dictionaries are bundled. To repair one, open Downloads from the
+tray menu or Settings > General. Choose
+English or Persian with English and click Reinstall or Install. The app downloads the
 dictionary from GitHub and checks its SHA-256 against the value built into
 the app before installing it beside the EXE. Windows PowerShell,
 a writable folder and an internet connection are required for downloads.
@@ -160,7 +172,7 @@ Windows UI Automation. If selection fails, use Enter Russian text from the
 tray menu after enabling a learning tool.
 
 - Settings > Dictionary > Enable RuHover. Save and press Ctrl+Alt+D to look
-  up a selection. Add dictionaries in Downloads.
+  up a selection. Both dictionary files are included.
   Choose English for RuKeyboard.dict. For RuKeyboard.fa.dict choose فارسی
   or فارسی + English. The Persian pack includes English meanings too.
   Turn off English fallback for Persian-only meanings. Missing entries
@@ -204,8 +216,7 @@ versions there. The app never checks for app updates automatically.
 
 Exit from the tray and extract the entire app ZIP, including the TinyVoca
 folder, into the same location. Keep RuKeyboard.ini, RuKeyboard.ini.words
-and existing dictionaries. Use 2.0.1 or later for Downloads because 2.0.0
-expects separate packs on the latest release. A saved named SAPI voice
+and back up modified dictionary files before replacing the defaults. A saved named SAPI voice
 or enabled external override is preserved.
 
 For older RussianKeyboard installations, follow these steps.

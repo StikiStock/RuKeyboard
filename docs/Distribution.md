@@ -1,12 +1,12 @@
 # Windows distribution
 
-The public release has one attached file, `RuKeyboard-windows-x64.zip`. GitHub also generates source archives. The app ZIP carries the verified TinyVoca folder and its version receipt, the executable, the guide and license notices. Never include user settings, history, dictionary files or a pack manifest in the app ZIP.
+The public release has one attached file, `RuKeyboard-windows-x64.zip`. GitHub also generates source archives. The app ZIP carries both dictionaries, the verified TinyVoca folder, their licenses and version receipts, the executable, the guide and license notices. Never include user settings, history or a pack manifest in the app ZIP.
 
 ## Versioned resources
 
 The [resource snapshot](https://github.com/StikiStock/RuKeyboard/tree/f9e9ff914d46442223f411362ddf92069680bfb6/2.0.1) lives on the existing `release-assets` branch. Keep its history reachable. The embedded [installer](../src/packs.ps1) uses raw URLs with a full commit ID and verifies each archive against an embedded SHA-256 before extraction. The snapshot’s checksum list is for maintainers. The installed receipt identifies the download version and does not attest to the current contents of every installed file.
 
-The [migration workflow](https://github.com/StikiStock/RuKeyboard/blob/b5c9d41d2ed05f170b69a033b34701da99e159d9/.github/workflows/resources.yml) verified the original 2.0.0 archives, preserved both dictionaries byte for byte and added the app-local Microsoft x64 CRT files to the voice runtime. The [upstream voice builder](../tools/voice_pack.py) records the separate upstream hashes. The release workflow installs the same pinned runtime used by voice repair and compares its worker with the source tree.
+The [migration workflow](https://github.com/StikiStock/RuKeyboard/blob/b5c9d41d2ed05f170b69a033b34701da99e159d9/.github/workflows/resources.yml) verified the original 2.0.0 archives, preserved both dictionaries byte for byte and added the app-local Microsoft x64 CRT files to the voice runtime. The [upstream voice builder](../tools/voice_pack.py) records the separate upstream hashes. The release workflow installs the same pinned dictionaries and runtime used for repairs and compares its worker with the source tree.
 
 For a pack revision, stage a new directory on the resource branch. Preserve existing snapshots. Check upstream hashes, models, notices and dictionary headers, run both voices, and record the new ZIP hashes. Update the commit URL and pins together in the installer, then run Windows checks before shipping the app. This design requires an app update for changed packs. Version checks work offline.
 

@@ -41,7 +41,7 @@ jobs:
         shell: pwsh
         run: |
           # Record the pristine, hash-verified runtime before any test can write to it.
-          python tools/check_package.py record installed/TinyVoca runtime.json
+          python tools/check_package.py record installed runtime.json
           if ($LASTEXITCODE) { throw 'Cannot inventory voice files' }
           Move-Item installed/TinyVoca TinyVoca
           if ((Get-Content -Raw TinyVoca/worker.py).Replace("`r","") -cne (Get-Content -Raw voice/worker.py).Replace("`r","")) {
@@ -143,23 +143,27 @@ jobs:
       - name: Build and retest the only public ZIP
         shell: pwsh
         run: |
-          mkdir portable
-          Copy-Item src/RuKeyboard.exe,src/OFL.txt,docs/Guide.txt,installed/TinyVoca.sha256 portable
+          Move-Item installed portable
+          Copy-Item src/RuKeyboard.exe,src/OFL.txt,docs/Guide.txt portable
           Move-Item TinyVoca portable/TinyVoca
           $zip='RuKeyboard-windows-x64.zip'
           Push-Location portable
-          python -m zipfile -c "../$zip" RuKeyboard.exe OFL.txt Guide.txt TinyVoca.sha256 TinyVoca
+          python -m zipfile -c "../$zip" RuKeyboard.exe OFL.txt Guide.txt TinyVoca.sha256 TinyVoca RuKeyboard.dict RuKeyboard.fa.dict RuKeyboard.dict.sha256 RuKeyboard.fa.dict.sha256 RuKeyboard.dict.licenses RuKeyboard.fa.dict.licenses
           if ($LASTEXITCODE) { throw 'Packaging failed' }
           Pop-Location
           python -m zipfile -e $zip extracted
           if ($LASTEXITCODE) { throw 'Extraction failed' }
-          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.0.1.0') { throw 'Wrong file version' }
+          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.0.2.0') { throw 'Wrong file version' }
           python tools/check_package.py verify extracted runtime.json
           if ($LASTEXITCODE) { throw 'Unexpected package contents' }
           foreach ($file in 'Guide.txt','OFL.txt','TinyVoca.sha256','TinyVoca/LICENSE.txt','TinyVoca/VOICE-NOTICE.txt',
             'TinyVoca/onnxruntime/LICENSE','TinyVoca/msvcp140.dll','TinyVoca/msvcp140_1.dll','TinyVoca/vcruntime140.dll','TinyVoca/vcruntime140_1.dll') {
             if (!(Get-Item "extracted/$file").Length) { throw $file }
           }
+          ./lookup.exe extracted/RuKeyboard.dict en
+          if ($LASTEXITCODE) { throw 'Packaged English lookup failed' }
+          ./lookup.exe extracted/RuKeyboard.fa.dict fa
+          if ($LASTEXITCODE) { throw 'Packaged Persian lookup failed' }
           python tests/voice.py extracted/TinyVoca
           if ($LASTEXITCODE) { throw 'Extracted voice test failed' }
           foreach ($path in $zip,'extracted/RuKeyboard.exe') {
@@ -193,7 +197,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=v2.0.1
+          tag=v2.0.2
           zip=RuKeyboard-windows-x64.zip
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Leaving the published $tag untouched"
@@ -204,7 +208,7 @@ jobs:
           printf '\n### SHA-256\n\n```text\n' >> notes.md
           tr -d '\r' < hashes.txt >> notes.md
           printf '```\n' >> notes.md
-          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "RuKeyboard 2.0.1 · One portable download for Windows" --notes-file notes.md "$zip"
+          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "RuKeyboard 2.0.2 · Offline dictionaries and DDNet chat" --notes-file notes.md "$zip"
           test "$(gh release view "$tag" --json assets --jq '.assets[].name')" = "$zip"
           mkdir public
           cd public

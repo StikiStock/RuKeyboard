@@ -8,7 +8,7 @@
 #define APP_DIALOG "RuKeyboard settings"
 #define APP_FILE "RuKeyboard.exe"
 #endif
-#define APP_VERSION "2.0.1.0"
+#define APP_VERSION "2.0.2.0"
 1 ICON "keyboard.ico"
 2 ICON "light.ico"
 3 ICON "dark.ico"
@@ -39,8 +39,9 @@ BEGIN
  PUSHBUTTON "Customize...",238,155,44,70,15
  LTEXT "Latin key hints",222,14,68,207,10
  COMBOBOX 223,14,80,211,80,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
- LTEXT "Physical mode always shows Latin hints.",224,14,99,211,11
- AUTOCHECKBOX "Play key sounds",233,14,112,211,12
+ AUTOCHECKBOX "Keep RU Bind active in tray",242,14,98,152,12
+ AUTOCHECKBOX "DDNet chat mode (T / Y / Enter)",243,14,112,250,12
+ AUTOCHECKBOX "Play key sounds",233,169,98,108,12
  LTEXT "Toggle physical keyboard mode",225,14,130,211,11
  CONTROL "",234,"msctls_hotkey32",WS_TABSTOP | WS_BORDER,14,143,158,15
  AUTOCHECKBOX "RU Bind punctuation: Shift+1 !   Shift+4 ;   Shift+7 :",239,14,158,260,12
@@ -100,8 +101,8 @@ BEGIN
 END
 
 1 VERSIONINFO
- FILEVERSION 2,0,1,0
- PRODUCTVERSION 2,0,1,0
+ FILEVERSION 2,0,2,0
+ PRODUCTVERSION 2,0,2,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -201,7 +202,7 @@ EXSTYLE WS_EX_TOPMOST
 CAPTION "RuKeyboard  ·  Downloads"
 FONT 9,"Segoe UI"
 BEGIN
- LTEXT "Optional dictionaries and voice repair",700,14,12,270,11
+ LTEXT "Dictionaries and voice repair",700,14,12,270,11
  COMBOBOX 701,14,26,302,86,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
  LTEXT "",702,14,52,302,23
  CONTROL "",703,"msctls_progress32",WS_BORDER,14,78,302,9

@@ -11,15 +11,20 @@ def inventory(folder):
 
 
 def verify(root, expected):
-    allowed = {'RuKeyboard.exe', 'OFL.txt', 'Guide.txt', 'TinyVoca.sha256', 'TinyVoca'}
+    app = {'RuKeyboard.exe', 'OFL.txt', 'Guide.txt'}
+    allowed = app | {'TinyVoca.sha256', 'TinyVoca'}
+    for name in ('RuKeyboard.dict', 'RuKeyboard.fa.dict'):
+        allowed.update((name, name + '.licenses', name + '.sha256'))
     unexpected = {p.name for p in root.iterdir()} ^ allowed
     if unexpected:
         raise SystemExit(f'Unexpected or missing top-level entries: {sorted(unexpected)}')
-    actual = inventory(root / 'TinyVoca')
+    actual = inventory(root)
+    for name in app:
+        del actual[name]
     different = sorted(k for k in expected.keys() | actual.keys() if expected.get(k) != actual.get(k))
     if different or not expected:
         raise SystemExit(f'Runtime differs from the verified install: {different[:10]}')
-    print(f'All {len(actual)} voice and runtime files match the verified install.')
+    print(f'All {len(actual)} dictionary, voice and runtime files match the verified install.')
 
 
 if __name__ == '__main__':
