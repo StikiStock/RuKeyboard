@@ -1,8 +1,8 @@
 name: Windows app, voices and dictionaries
 on:
   push:
-    branches: [main]
-    paths: ['docs/releases/v2.0.0.md']
+    branches: [main, build/portable-2.0.1]
+    paths: ['docs/releases/v*.md', 'src/**', 'tests/**', 'tools/**', 'voice/**', 'data/**', '.github/workflows/windows-check.yml', 'docs/Guide.txt']
   pull_request:
     paths:
       - 'src/**'
@@ -34,11 +34,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and verify offline neural voices
+      - name: Install both live dictionaries and the pinned voice runtime
+        shell: pwsh
+        run: ./tests/packs.ps1 -LiveRoot installed
+      - name: Exercise the same offline voices used for repairs
         shell: pwsh
         run: |
-          python tools/voice_pack.py TinyVoca downloads
-          if ($LASTEXITCODE) { exit 1 }
+          Move-Item installed/TinyVoca TinyVoca
+          if ((Get-Content -Raw TinyVoca/worker.py).Replace("`r","") -cne (Get-Content -Raw voice/worker.py).Replace("`r","")) {
+            throw 'Refresh the voice snapshot before releasing a new worker'
+          }
           python tests/voice.py TinyVoca
           if ($LASTEXITCODE) { exit 1 }
       - name: Install Zig 0.13.0
@@ -77,6 +82,8 @@ jobs:
           zig cc -Oz -municode -DUNICODE -D_UNICODE tests/lookup.c src/dictionary.c src/russian.c -luser32 -o lookup.exe
           if ($LASTEXITCODE) { exit 1 }
           ./lookup.exe data/RuKeyboard.dict
+          if ($LASTEXITCODE) { exit 1 }
+          ./lookup.exe installed/RuKeyboard.fa.dict fa
           if ($LASTEXITCODE) { exit 1 }
           ./lookup.exe persian/RuKeyboard.fa.dict fa
           if ($LASTEXITCODE) { exit 1 }
@@ -128,73 +135,42 @@ jobs:
       - name: Launch and close test keyboard
         shell: pwsh
         run: ./tests/windows-smoke.ps1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: RuKeyboardTest-windows-x64
-          path: src/RuKeyboardTest.exe
-          if-no-files-found: error
-          retention-days: 7
-      - name: Stage portable package
+      - name: Build and retest the only public ZIP
         shell: pwsh
         run: |
           mkdir portable
-          Copy-Item src/RuKeyboard.exe,src/OFL.txt,docs/Guide.txt portable
+          Copy-Item src/RuKeyboard.exe,src/OFL.txt,docs/Guide.txt,installed/TinyVoca.sha256 portable
           Move-Item TinyVoca portable/TinyVoca
-          Move-Item persian portable/persian
-          if (Test-Path portable/*.dict) { throw 'Unexpected bundled dictionary' }
+          $zip='RuKeyboard-windows-x64.zip'
+          Push-Location portable
+          python -m zipfile -c "../$zip" RuKeyboard.exe OFL.txt Guide.txt TinyVoca.sha256 TinyVoca
+          if ($LASTEXITCODE) { throw 'Packaging failed' }
+          Pop-Location
+          python -m zipfile -e $zip extracted
+          if ($LASTEXITCODE) { throw 'Extraction failed' }
+          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.0.1.0') { throw 'Wrong file version' }
+          if (Get-ChildItem extracted -Recurse -Include *.dict,*.ini,*.words,*.pyc,*.zip) { throw 'Unexpected package contents' }
+          foreach ($file in 'Guide.txt','OFL.txt','TinyVoca.sha256','TinyVoca/LICENSE.txt','TinyVoca/VOICE-NOTICE.txt',
+            'TinyVoca/onnxruntime/LICENSE','TinyVoca/msvcp140.dll','TinyVoca/msvcp140_1.dll','TinyVoca/vcruntime140.dll','TinyVoca/vcruntime140_1.dll') {
+            if (!(Get-Item "extracted/$file").Length) { throw $file }
+          }
+          python tests/voice.py extracted/TinyVoca
+          if ($LASTEXITCODE) { throw 'Extracted voice test failed' }
+          foreach ($path in $zip,'extracted/RuKeyboard.exe') {
+            (Get-FileHash $path).Hash.ToLower() + '  ' + (Split-Path $path -Leaf) | Add-Content -Encoding ascii hashes.txt
+          }
       - uses: actions/upload-artifact@v4
         with:
-          name: RuKeyboard-windows-x64
-          path: portable/
-          if-no-files-found: error
-          retention-days: 7
-
-  package:
-    needs: [windows, downloads]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: RuKeyboard-windows-x64
-          path: portable
-      - name: Verify standard, lite, voices and dictionary archives
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release download v1.6.0 -R "$GITHUB_REPOSITORY" -p RuKeyboard-dictionary.zip
-          echo 'e119ff55358a4aa0464e453963132ed801c72912f70651d20a2318bb4ef2cc53  RuKeyboard-dictionary.zip' | sha256sum -c
-          (cd portable && zip -q ../RuKeyboard-lite-x64.zip RuKeyboard.exe OFL.txt Guide.txt)
-          (cd portable && zip -qr ../RuKeyboard-voices.zip TinyVoca)
-          (cd portable && zip -qr ../RuKeyboard-windows-x64.zip RuKeyboard.exe OFL.txt Guide.txt TinyVoca)
-          (cd portable/persian && zip -q ../../RuKeyboard-dictionary-fa.zip RuKeyboard.fa.dict PERSIAN.txt OPENRUSSIAN-LICENSE.txt)
-          cp RuKeyboard-dictionary.zip RuKeyboard-dictionary-en.zip
-          unzip -q RuKeyboard-lite-x64.zip -d lite
-          test ! -e lite/TinyVoca
-          unzip -q RuKeyboard-voices.zip -d lite
-          unzip -q RuKeyboard-windows-x64.zip -d check
-          diff -qr lite check
-          test -s check/TinyVoca/python.exe
-          test -s check/TinyVoca/model/model.onnx
-          test -z "$(find check -iname '*.dict')"
-          unzip -q -n RuKeyboard-dictionary-fa.zip -d check
-          test "$(head -c8 check/RuKeyboard.fa.dict)" = RUKDICT2
-          unzip -q -n RuKeyboard-dictionary.zip -d check
-          test -s check/RuKeyboard.exe
-          test -s check/RuKeyboard.dict
-          test "$(find check -iname '*.dict' | wc -l)" = 2
-          test "$(head -c8 check/RuKeyboard.dict)" = RUKDICT1
-          sha256sum check/RuKeyboard.exe RuKeyboard-*.zip | sed 's|check/||' > checksums.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verified-packages
+          name: verified-package
           path: |
-            RuKeyboard-*.zip
-            checksums.txt
+            RuKeyboard-windows-x64.zip
+            hashes.txt
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 7
 
   publish:
-    needs: package
+    needs: [windows, downloads]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -205,16 +181,29 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: verified-packages
-      - name: Publish verified archives
+          name: verified-package
+      - name: Publish once and verify the public bytes before promoting
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v2.0.0 >/dev/null 2>&1; then exit 0; fi
-          cp docs/releases/v2.0.0.md notes.md
-          printf '\n### SHA-256\n\n```\n' >> notes.md
-          cat checksums.txt >> notes.md
+          tag=v2.0.1
+          zip=RuKeyboard-windows-x64.zip
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Leaving the published $tag untouched"
+            exit 0
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          cp "docs/releases/$tag.md" notes.md
+          printf '\n### SHA-256\n\n```text\n' >> notes.md
+          tr -d '\r' < hashes.txt >> notes.md
           printf '```\n' >> notes.md
-          gh release create v2.0.0 --target "$GITHUB_SHA" --title "RuKeyboard 2.0 — Offline neural voices and Persian RuHover" --notes-file notes.md RuKeyboard-*.zip checksums.txt
-          gh release view v2.0.0 --json url,assets,tagName
+          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "RuKeyboard 2.0.1 · One portable download for Windows" --notes-file notes.md "$zip"
+          test "$(gh release view "$tag" --json assets --jq '.assets[].name')" = "$zip"
+          mkdir public
+          cd public
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$zip" -o "$zip"
+          unzip -q "$zip" RuKeyboard.exe
+          sha256sum -c ../hashes.txt
+          gh release edit "$tag" --latest
+          test "$(gh release view --json tagName --jq .tagName)" = "$tag"
