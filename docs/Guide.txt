@@ -103,19 +103,12 @@ Shift+1 (!), Shift+4 (;) and Shift+7 (:). Press backslash after a vowel
 for a combining stress mark. Holding backslash adds only one mark.
 These bindings use US key positions on all three layouts.
 
-Settings > Keyboard has two optional modes. Both start unchecked.
+Settings > Keyboard includes an optional tray setting, off by default.
 
 Keep RU Bind active in tray lets you hide the keyboard with Ctrl+Alt+K
 and switch RU Bind on or off with Ctrl+Alt+R while hidden. The tray menu
 shows its state. Otherwise hiding suspends the keyboard hook and the
 mode shortcut brings the keyboard back.
-
-DDNet chat mode passes real keys through to DDNet.exe during play.
-Enable RU Bind, then open chat with T, Y or Enter. Release movement keys
-before typing. Enter sends and Esc cancels. This uses default keys, not
-game state. Custom bindings, focus changes or menus can interrupt it.
-Press Esc to reset. For the floating keyboard, use a borderless or
-windowed game. Exclusive fullscreen can cover desktop windows.
 
 Exiting removes the mapping. Each new session starts with the mode off.
 The shortcut preference is saved. Typed text is never saved or sent online.

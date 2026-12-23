@@ -68,14 +68,9 @@ Choose your layout in **Settings → Keyboard**. On Phonetic, <kbd>W</kbd> gives
 
 Press **Ctrl+Alt+R** again to return to normal typing. **Ctrl+Alt+K** hides the keyboard and, by default, suspends RU Bind until you bring it back. Each launch starts with RU Bind off.
 
-### Playing DDNet
+### Type with the keyboard hidden
 
-Open **Settings → Keyboard** and enable either option, then click **Save**.
-
-- **Keep RU Bind active in tray** lets you hide with **Ctrl+Alt+K** and toggle Russian typing with **Ctrl+Alt+R** without showing the keyboard. Check the tray menu for its current state.
-- **DDNet chat mode** passes physical keys through during play in **DDNet.exe**. With RU Bind on, press **T**, **Y** or **Enter** to start chat. Type Russian, then press **Enter** to send or **Esc** to cancel. Release movement keys before typing. The app infers chat from default keys. If custom bindings, menus or focus changes confuse it, press **Esc** to reset.
-
-Use windowed or borderless mode for the floating keyboard. RuKeyboard raises it when DDNet gains focus, but exclusive fullscreen can cover desktop windows.
+Enable **Settings → Keyboard → Keep RU Bind active in tray** and click **Save**. Hide the keyboard with **Ctrl+Alt+K**. Press **Ctrl+Alt+R** to switch Russian typing on or off without reopening the window. The tray menu shows whether RU Bind is active.
 
 ## RuHover
 

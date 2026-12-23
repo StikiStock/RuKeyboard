@@ -153,7 +153,7 @@ jobs:
           Pop-Location
           python -m zipfile -e $zip extracted
           if ($LASTEXITCODE) { throw 'Extraction failed' }
-          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.0.2.0') { throw 'Wrong file version' }
+          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.0.3.0') { throw 'Wrong file version' }
           python tools/check_package.py verify extracted runtime.json
           if ($LASTEXITCODE) { throw 'Unexpected package contents' }
           foreach ($file in 'Guide.txt','OFL.txt','TinyVoca.sha256','TinyVoca/LICENSE.txt','TinyVoca/VOICE-NOTICE.txt',
@@ -197,7 +197,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=v2.0.2
+          tag=v2.0.3
           zip=RuKeyboard-windows-x64.zip
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Leaving the published $tag untouched"
@@ -208,7 +208,7 @@ jobs:
           printf '\n### SHA-256\n\n```text\n' >> notes.md
           tr -d '\r' < hashes.txt >> notes.md
           printf '```\n' >> notes.md
-          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "RuKeyboard 2.0.2 · Offline dictionaries and DDNet chat" --notes-file notes.md "$zip"
+          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "RuKeyboard 2.0.3 · RU Bind and offline language tools" --notes-file notes.md "$zip"
           test "$(gh release view "$tag" --json assets --jq '.assets[].name')" = "$zip"
           mkdir public
           cd public
@@ -217,3 +217,16 @@ jobs:
           sha256sum -c ../hashes.txt
           gh release edit "$tag" --latest
           test "$(gh release view --json tagName --jq .tagName)" = "$tag"
+
+      - name: Refresh previous release description while preserving its original checksums
+        if: github.event.before == '07be712815d8302fee73c45014ea8c80a653ac5c'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view v2.0.2 --json body --jq .body | sed -n '/^### SHA-256/,$p' > original-hashes.md
+          test "$(grep -Ec '^[0-9a-f]{64}  RuKeyboard' original-hashes.md)" = 2
+          cat docs/releases/v2.0.2.md > archive.md
+          printf '\n' >> archive.md
+          cat original-hashes.md >> archive.md
+          gh release edit v2.0.2 --title "RuKeyboard 2.0.2 · Offline dictionaries and tray typing" --notes-file archive.md --latest=false

@@ -29,13 +29,6 @@ static int event(UINT flags) {
     KBDLLHOOKSTRUCT k = {.vkCode = 'A', .scanCode = 30, .flags = flags};
     return (int)translatePhysical(HC_ACTION, 0, (LPARAM)&k);
 }
-static void gameKey(UINT vk, UINT scan) {
-    KBDLLHOOKSTRUCT k = {.vkCode=vk,.scanCode=scan};
-    assert(!translatePhysical(0,0,(LPARAM)&k));
-    assert(!translatePhysical(0,0,(LPARAM)&k)); // repeat cannot reopen or close chat
-    k.flags=LLKHF_UP;
-    assert(!translatePhysical(0,0,(LPARAM)&k));
-}
 int main(void) {
     for (int pass = 0; pass < 3; pass++) {
         options.hideOnClose = pass == 1;
@@ -151,25 +144,11 @@ int main(void) {
     assert(!event(0) && !event(LLKHF_UP));
     options.trayBind = TRUE;
     assert(event(0) && event(LLKHF_UP));
-    options.ddnet = TRUE;
-    gameWindow = (HWND)1;
-    calls = 0;
-    for (int i=0; i<50; i++) assert(!event(0));
-    gameKey('T', 0x14);
-    assert(gameChat && !event(0) && !event(LLKHF_UP) && !calls);
-    assert(event(0) && calls==1);
-    gameKey(VK_RETURN, 0x1c);
-    assert(!gameChat && event(0) && event(LLKHF_UP) && calls==1);
+    // Tray typing uses the same mapping and modifier bypass as the visible keyboard.
+    modifierDown = VK_CONTROL;
+    assert(!event(0));
+    modifierDown = 0;
     assert(!event(0) && !event(LLKHF_UP));
-    gameKey('Y', 0x15);
-    assert(gameChat && event(0) && event(LLKHF_UP));
-    gameKey(VK_ESCAPE, 1);
-    assert(!gameChat && !event(0) && !event(LLKHF_UP));
-    gameKey(VK_RETURN, 0x1c);
-    assert(gameChat);
-    gameKey(VK_RETURN, 0x1c);
-    assert(!gameChat);
-    gameWindow=NULL;
     assert(event(0) && event(LLKHF_UP));
     puts("Input routing checks passed.");
     return 0;
