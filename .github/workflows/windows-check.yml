@@ -40,6 +40,9 @@ jobs:
       - name: Exercise the same offline voices used for repairs
         shell: pwsh
         run: |
+          # Record the pristine, hash-verified runtime before any test can write to it.
+          python tools/check_package.py record installed/TinyVoca runtime.json
+          if ($LASTEXITCODE) { throw 'Cannot inventory voice files' }
           Move-Item installed/TinyVoca TinyVoca
           if ((Get-Content -Raw TinyVoca/worker.py).Replace("`r","") -cne (Get-Content -Raw voice/worker.py).Replace("`r","")) {
             throw 'Refresh the voice snapshot before releasing a new worker'
@@ -151,7 +154,8 @@ jobs:
           python -m zipfile -e $zip extracted
           if ($LASTEXITCODE) { throw 'Extraction failed' }
           if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.0.1.0') { throw 'Wrong file version' }
-          if (Get-ChildItem extracted -Recurse -Include *.dict,*.ini,*.words,*.pyc,*.zip) { throw 'Unexpected package contents' }
+          python tools/check_package.py verify extracted runtime.json
+          if ($LASTEXITCODE) { throw 'Unexpected package contents' }
           foreach ($file in 'Guide.txt','OFL.txt','TinyVoca.sha256','TinyVoca/LICENSE.txt','TinyVoca/VOICE-NOTICE.txt',
             'TinyVoca/onnxruntime/LICENSE','TinyVoca/msvcp140.dll','TinyVoca/msvcp140_1.dll','TinyVoca/vcruntime140.dll','TinyVoca/vcruntime140_1.dll') {
             if (!(Get-Item "extracted/$file").Length) { throw $file }
