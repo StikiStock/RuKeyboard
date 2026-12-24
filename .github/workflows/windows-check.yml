@@ -202,6 +202,14 @@ jobs:
           name: client-observations
           path: observations
           retention-days: 7
+      - name: Verify foreground switching, previous language and the app MSI calls
+        shell: pwsh
+        run: |
+          zig cc -Oz -DUNICODE -D_UNICODE tests/foreground.c -luser32 -o foreground.exe
+          if ($LASTEXITCODE) { exit 1 }
+          zig cc -Oz -DUNICODE -D_UNICODE tests/maintenance.c -luser32 -lmsi -ladvapi32 -lbcrypt -lshell32 -o maintenance.exe
+          if ($LASTEXITCODE) { exit 1 }
+          ./tests/foreground.ps1
       - name: Build and retest the single development ZIP
         shell: pwsh
         run: |
