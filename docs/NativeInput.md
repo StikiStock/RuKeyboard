@@ -51,3 +51,12 @@ Validate the two compiled tables before integrating. Run the existing suite,
 test Windows translation and lifecycle on isolated systems, then check physical
 keys and multiple applications on both supported client versions. Keep main,
 the public ZIP and live Pages unchanged until those checks pass.
+
+## Resume here · 24 December 2026
+
+The development branch contains the two layouts, optional MSI, app integration,
+migration, tests, screenshots and website source. See [the build report](NativeReport.md)
+for exact coverage and hashes. No major version bump or stable publication.
+Next, run [the client checklist](NativeTesting.md) and resolve any failures.
+Review unsigned distribution and signing before public rollout. Keep publishing
+disabled until a reviewed version, release notes and checksums are ready.
