@@ -93,6 +93,20 @@ RuBind · Native Windows input
    layout and back to the last observed non-Russian layout. If Windows or
    the target refuses, switch manually. No language is forced on exit.
 
+If Alt+Shift types Russian but Win+Space skips RuBind, check the selected
+preset in Settings > Keyboard. Loaded in Windows describes this session.
+Use now selects it in Settings and checks two letters. Load now first asks
+Windows to load it for this session. Neither button adds a keyboard to your
+account. Click Save, focus Notepad, then try Win+Space or Ctrl+Alt+R from
+English. On Phonetic, priwet gives привет and wv gives вж.
+
+Updating from preview 1? Switch to English. If RuBind is your only Russian
+keyboard, add the built-in Russian keyboard first. Remove only RuBind
+keyboards from Language settings. Exit the old app from the tray. Extract
+the new ZIP, run its app and choose Native Windows input > Update.
+If Windows still has RuBind loaded, sign out and back in before updating.
+Add your RuBind keyboard again and check Win+Space before using Load now.
+
 Windows owns repeats, shortcuts and key releases. Tap backslash once after
 the vowel in молоко to get молоко́. The mark is U+0301, with no pending key.
 Holding it may insert several marks. Backspace can delete a mark or a

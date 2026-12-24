@@ -31,7 +31,9 @@ int main(void) {
     SetForegroundWindow(h);
     SetFocus(h);
     HKL old=GetKeyboardLayout(0);
-    HKL persian=LoadKeyboardLayoutW(L"00000429",KLF_ACTIVATE);
+    HKL persian=LoadKeyboardLayoutW(L"00050429",KLF_ACTIVATE);
+    HKL builtin=LoadKeyboardLayoutW(L"00000419",KLF_ACTIVATE);
+    assert(builtin && HIWORD((ULONG_PTR)builtin)==0x0419);
     HKL ru=LoadKeyboardLayoutW(L"A7B20419",KLF_ACTIVATE);
     assert(old && persian && ru && HIWORD((ULONG_PTR)ru)==0xf7b2);
     HWND app=FindWindowW(L"RuKeyboardTest.Floating.1",NULL);
@@ -50,6 +52,7 @@ int main(void) {
     }
     ActivateKeyboardLayout(old,0);
     UnloadKeyboardLayout(ru);
+    UnloadKeyboardLayout(builtin);
     UnloadKeyboardLayout(persian);
     DestroyWindow(h);
     puts("Foreground switching and return to English/Persian passed");

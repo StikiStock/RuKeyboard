@@ -383,6 +383,7 @@ static void choices(HWND h, int id, LPCWSTR name) {
 
 #include "downloads.h"
 #include "native_setup.h"
+#include "native_session.h"
 #include "input_settings.h"
 static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
@@ -697,6 +698,10 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         initExtras(h);
         return TRUE;
     }
+    case WM_ACTIVATE:
+        if (LOWORD(wp)!=WA_INACTIVE && TabCtrl_GetCurSel(GetDlgItem(h,200))==1 &&
+            nativeChoice(h) && !installing) updateSessionStatus(h);
+        break;
     case WM_DRAWITEM:
         if (wp == 200) {
             drawTab((DRAWITEMSTRUCT *)lp);
@@ -740,6 +745,13 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case 243:
             if (HIWORD(wp)==CBN_SELCHANGE) selectInputPage(h,TRUE);
+            return TRUE;
+        case 244:
+            if (HIWORD(wp)==CBN_SELCHANGE) updateSessionStatus(h);
+            return TRUE;
+        case 252:
+            if (HIWORD(wp)==BN_CLICKED && nativeChoice(h) && !installing)
+                useSessionLayout(h);
             return TRUE;
         case 246:
         case 247:

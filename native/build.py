@@ -61,10 +61,12 @@ def build():
         write('letters.inc', ''.join(rows))
         run('zig','cc','-target','x86_64-windows-gnu','-Oz','-fms-extensions','-Wno-invalid-token-paste','-ffreestanding','-fno-stack-protector',
             '-fno-sanitize=all','-I.','-c','../layout.c','-o',name+'.obj')
+        resource_flags = ['-DRK_PHONETIC'] if name == 'rkphonru' else []
+        run('zig','rc',*resource_flags,'/fo',name+'.res','../layout.rc')
         run('zig','lld-link','/dll','/noentry','/nodefaultlib','/machine:x64','/subsystem:native',
             '/merge:.rdata=.data','/merge:.text=.data','/section:.data,RE',
             '/timestamp:0','/release','/dynamicbase','/nxcompat','/export:KbdLayerDescriptor,@1',
-            '/out:'+name+'.dll',name+'.obj')
+            '/out:'+name+'.dll',name+'.obj',name+'.res')
         print(name, sha256((OUT / (name+'.dll')).read_bytes()).hexdigest())
 
 

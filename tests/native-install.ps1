@@ -7,7 +7,7 @@ $base = 'HKLM:\SYSTEM\CurrentControlSet\Control\Keyboard Layouts'
 $ids = 'A7B10419','A7B20419'
 $files = 'rkstdru.dll','rkphonru.dll'
 $package = (Resolve-Path native/out/RuBind.msi).Path
-$product = '{8EE65D27-535F-4F60-960B-2D81D3986A01}'
+$product = '{19BECFD9-6B46-420B-A375-D975A1D55D37}'
 function Invoke-Installer([string]$arguments) {
     $p = Start-Process "$env:windir\System32\msiexec.exe" -ArgumentList "$arguments /qn /norestart /l*v native-install.log" -Wait -PassThru
     if ($p.ExitCode -notin 0,3010) {
@@ -32,7 +32,10 @@ Invoke-Installer "/i `"$package`" RKCHECKED=1"
 try {
     ./maintenance.exe 1
     if ($LASTEXITCODE) { throw 'App did not recognize the installation' }
-    Remove-ItemProperty "$base\$($ids[1])" -Name 'Layout Text'
+    Remove-ItemProperty "$base\$($ids[1])" -Name 'Layout Display Name'
+    ./maintenance.exe 2
+    if ($LASTEXITCODE) { throw 'App missed an absent switcher name' }
+    Remove-ItemProperty "$base\$($ids[0])" -Name 'Layout Text'
     ./maintenance.exe 2
     if ($LASTEXITCODE) { throw 'App missed an incomplete installation' }
     Invoke-Installer "/i `"$package`" RKCHECKED=1 REINSTALL=ALL REINSTALLMODE=amus"
@@ -44,6 +47,8 @@ try {
     }
     ./maintenance.exe 1
     if ($LASTEXITCODE) { throw 'App did not recognize the repair' }
+    ./maintenance.exe profiles
+    if ($LASTEXITCODE) { throw "Windows display names or layout activation failed ($LASTEXITCODE)" }
     & ./windows-layout.exe
     if ($LASTEXITCODE) { throw "Windows translation failed ($LASTEXITCODE)" }
 } finally {

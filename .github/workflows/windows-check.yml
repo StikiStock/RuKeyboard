@@ -26,6 +26,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 6e05fa4a240ee2ea75f9f413644252c6d3dce370
+          path: previous-preview
       - name: Build and verify reproducible keyboard tables and MSI
         run: |
           apt-get update -qq
@@ -225,7 +230,7 @@ jobs:
           Pop-Location
           python -m zipfile -e $zip extracted
           if ($LASTEXITCODE) { throw 'Extraction failed' }
-          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.1.0.1') { throw 'Wrong file version' }
+          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.1.0.2') { throw 'Wrong file version' }
           python tools/check_package.py verify extracted runtime.json
           if ($LASTEXITCODE) { throw 'Unexpected package contents' }
           foreach ($file in 'Guide.txt','OFL.txt','TinyVoca.sha256','TinyVoca/LICENSE.txt','TinyVoca/VOICE-NOTICE.txt',

@@ -8,7 +8,7 @@
 
 #define RK_LAYOUTS L"SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts"
 #define RK_UPGRADE L"{D225574F-5427-4F42-A65D-685C90EEB305}"
-#define RK_PRODUCT L"{8EE65D27-535F-4F60-960B-2D81D3986A01}"
+#define RK_PRODUCT L"{19BECFD9-6B46-420B-A375-D975A1D55D37}"
 static const struct { LPCWSTR key, id, file, title; } profiles[] = {
     {L"A7B10419", L"07b1", L"rkstdru.dll", L"Russian (RuBind Standard)"},
     {L"A7B20419", L"07b2", L"rkphonru.dll", L"Russian (RuBind Phonetic)"}
@@ -63,8 +63,9 @@ static enum SetupState setupState(void) {
         if (MsiEnumRelatedProductsW(RK_UPGRADE,0,1,other)!=ERROR_NO_MORE_ITEMS ||
             MsiGetProductInfoExW(product,NULL,MSIINSTALLCONTEXT_MACHINE,
                                  INSTALLPROPERTY_VERSIONSTRING,version,&chars)) return CONFLICT;
-        if (lstrcmpiW(product,RK_PRODUCT) || lstrcmpW(version,L"1.0.0")) {
-            if (wcsncmp(version,L"0.",2)) return NEWER;
+        if (lstrcmpiW(product,RK_PRODUCT) || lstrcmpW(version,L"1.0.1")) {
+            if (lstrcmpiW(product,L"{8EE65D27-535F-4F60-960B-2D81D3986A01}") || lstrcmpW(version,L"1.0.0"))
+                return NEWER;
             old = TRUE;
         }
     } else if (rc != ERROR_NO_MORE_ITEMS) return CONFLICT;
@@ -88,7 +89,13 @@ static enum SetupState setupState(void) {
                 continue;
             }
             if (!owned || (hasId && !sameId) || (hasFile && !sameFile)) collision=TRUE;
-            found[j] = sameId && sameFile && regText(sub,L"Layout Text",buffer,ARRAYSIZE(buffer))
+            WCHAR indirect[128], expected[128];
+            wsprintfW(expected,L"@%%SystemRoot%%\\system32\\%s,-1000",profiles[j].file);
+            DWORD bytes=sizeof(indirect);
+            BOOL display=RegGetValueW(sub,NULL,L"Layout Display Name",
+                RRF_RT_REG_EXPAND_SZ|RRF_NOEXPAND,NULL,indirect,&bytes)==ERROR_SUCCESS &&
+                !lstrcmpiW(indirect,expected);
+            found[j] = display && sameId && sameFile && regText(sub,L"Layout Text",buffer,ARRAYSIZE(buffer))
                        && !lstrcmpW(buffer,profiles[j].title);
         }
         RegCloseKey(sub);
@@ -143,7 +150,7 @@ static BOOL loadedProfile(int index, HKL target, HKL *out) {
 
 #ifdef RK_BUNDLE_NATIVE
 // Open the canonical local MSI once and deny write/delete for the transaction.
-// The package contains only the two verified tables and six HKLM values.
+// The package contains only the two verified tables and eight HKLM values.
 static UINT runPackage(HWND owner, enum SetupState state, BOOL remove) {
     WCHAR path[MAX_PATH], resolved[MAX_PATH+4];
     lstrcpyW(path,exe);

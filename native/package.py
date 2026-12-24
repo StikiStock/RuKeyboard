@@ -54,10 +54,11 @@ def package():
     assert all(c['Directory_']=='System64Folder' and c['Attributes']=='256' for c in table('Component'))
     assert {row['FileName'] for row in table('File')} == set(dlls)
     reg = table('Registry')
-    assert len(reg)==6 and all(r['Root']=='2' for r in reg)
+    assert len(reg)==8 and all(r['Root']=='2' for r in reg)
     for i, dll in enumerate(dlls,1):
         key = 'SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts\\A7B%d0419' % i
         values = {r['Name']:r['Value'] for r in reg if r['Key'].rstrip('\\') == key}
+        assert values['Layout Display Name']==rf'#%@%SystemRoot%\system32\{dll},-1000'
         assert values['Layout File']==dll and values['Layout Id']=='07b%d'%i
     sequence = {r['Action']:int(r['Sequence']) for r in table('InstallExecuteSequence')}
     assert sequence['InstallInitialize'] < sequence['RemoveExistingProducts'] < sequence['InstallFiles']

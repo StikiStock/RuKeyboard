@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="8EE65D27-535F-4F60-960B-2D81D3986A01" Name="RuBind Russian keyboards"
-           Language="1033" Version="1.0.0" Manufacturer="RuKeyboard"
+  <Product Id="19BECFD9-6B46-420B-A375-D975A1D55D37" Name="RuBind Russian keyboards"
+           Language="1033" Version="1.0.1" Manufacturer="RuKeyboard"
            UpgradeCode="D225574F-5427-4F42-A65D-685C90EEB305">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"/>
     <Media Id="1" Cabinet="layouts.cab" EmbedCab="yes"/>
     <Property Id="ARPNOREPAIR" Value="1"/>
     <Property Id="ARPNOMODIFY" Value="1"/>
     <Upgrade Id="D225574F-5427-4F42-A65D-685C90EEB305">
-      <UpgradeVersion Minimum="1.0.0" IncludeMinimum="yes" OnlyDetect="yes" Property="RKNEWER"/>
-      <UpgradeVersion Maximum="1.0.0" IncludeMaximum="no" Property="RKOLDER"/>
+      <UpgradeVersion Minimum="1.0.1" IncludeMinimum="yes" OnlyDetect="yes" Property="RKNEWER"/>
+      <UpgradeVersion Maximum="1.0.1" IncludeMaximum="no" Property="RKOLDER"/>
     </Upgrade>
     <Condition Message="Use Settings in RuKeyboard on x64 Windows 10 or later.">
       Installed OR (RKCHECKED = "1" AND VersionNT64 &gt;= 603 AND NOT RKNEWER)
@@ -23,6 +23,7 @@
           <File Id="StdDll" Source="rkstdru.dll" KeyPath="yes"/>
           <RegistryKey Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Keyboard Layouts\A7B10419">
             <RegistryValue Name="Layout File" Type="string" Value="rkstdru.dll"/>
+            <RegistryValue Name="Layout Display Name" Type="expandable" Value="@%SystemRoot%\system32\rkstdru.dll,-1000"/>
             <RegistryValue Name="Layout Id" Type="string" Value="07b1"/>
             <RegistryValue Name="Layout Text" Type="string" Value="Russian (RuBind Standard)"/>
           </RegistryKey>
@@ -31,6 +32,7 @@
           <File Id="PhonDll" Source="rkphonru.dll" KeyPath="yes"/>
           <RegistryKey Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Keyboard Layouts\A7B20419">
             <RegistryValue Name="Layout File" Type="string" Value="rkphonru.dll"/>
+            <RegistryValue Name="Layout Display Name" Type="expandable" Value="@%SystemRoot%\system32\rkphonru.dll,-1000"/>
             <RegistryValue Name="Layout Id" Type="string" Value="07b2"/>
             <RegistryValue Name="Layout Text" Type="string" Value="Russian (RuBind Phonetic)"/>
           </RegistryKey>

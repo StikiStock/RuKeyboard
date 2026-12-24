@@ -16,7 +16,17 @@ def verify(name, expected):
     assert opt.CheckSum and pe.verify_checksum() and not opt.AddressOfEntryPoint
     assert all(not opt.DATA_DIRECTORY[i].Size for i in [1,9,12,13])
     assert opt.DATA_DIRECTORY[5].Size
-    assert [sec.Name.rstrip(b'\0') for sec in pe.sections] == [b'.data',b'.reloc']
+    assert [sec.Name.rstrip(b'\0') for sec in pe.sections] == [b'.data',b'.rsrc',b'.reloc']
+    assert not pe.sections[1].Characteristics & 0xA0000000
+    assert pe.VS_FIXEDFILEINFO[0].FileVersionLS == 0x10000
+    strings = next(r for r in pe.DIRECTORY_ENTRY_RESOURCE.entries if r.id == 6)
+    block = next(b for b in strings.directory.entries if b.id == 1000//16+1)
+    title = block.directory.entries[0].data
+    offset = title.struct.OffsetToData
+    for _ in range(1000 % 16):
+        offset += 2+pe.get_word_at_rva(offset)*2
+    name_text = pe.get_data(offset+2,pe.get_word_at_rva(offset)*2).decode('utf-16le')
+    assert name_text == 'Russian (RuBind %s)' % ('Phonetic' if name == 'rkphonru' else 'Standard')
     assert pe.sections[0].Characteristics & 0xE0000000 == 0x60000000
     export, = pe.DIRECTORY_ENTRY_EXPORT.symbols
     assert (export.name, export.ordinal) == (b'KbdLayerDescriptor',1)

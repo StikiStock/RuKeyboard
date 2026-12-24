@@ -139,7 +139,7 @@ static void toggleInput(void) {
         }
     } else {
         if (!loadedProfile(nativePreset,NULL,&target)) {
-            warn(mainWin,L"Add your RuBind keyboard in Windows language settings, then select it with Win+Space.");
+            warn(mainWin,L"Open Settings → Keyboard, select your RuBind layout and click Load now. To keep it after sign-in, also add it in Windows language settings.");
             return;
         }
         if (PRIMARYLANGID(LOWORD((ULONG_PTR)current))!=LANG_RUSSIAN) previousLayout=current;

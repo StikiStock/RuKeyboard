@@ -102,7 +102,7 @@ try {
         $null = [IO.Directory]::CreateDirectory($stage)
         $client = New-Object Net.Http.HttpClient
         $client.Timeout = [TimeSpan]::FromSeconds(30)
-        $client.DefaultRequestHeaders.UserAgent.ParseAdd('RuKeyboard/2.1.0-dev.1')
+        $client.DefaultRequestHeaders.UserAgent.ParseAdd('RuKeyboard/2.1.0-dev.2')
         $zip=Join-Path $stage $archive
         $code=2
         $limit = if ($pack -eq 2) { 96MB } else { 24MB }
