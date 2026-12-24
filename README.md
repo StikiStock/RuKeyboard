@@ -69,6 +69,11 @@ Choose **Settings → Keyboard → Input engine**. Both modes use the same Russi
 
 **Set up Native.** Verify your unsigned test ZIP. Extract all files, keeping `RuBind.msi` next to the executable. Select **Native Windows input → Install** and approve both layouts. Open **Language settings → Russian → Language options → Add a keyboard**. Choose **Russian (RuBind Standard)** or **Russian (RuBind Phonetic)**. Select your preferred shortcut layout in RuKeyboard and **Save**. Use **Win+Space** to start typing. Some apps ignore layout text or decline switch requests.
 
+<p align="center">
+  <img src="docs/images/native-settings.png" width="46%" alt="Native settings with the Windows setup controls">
+  <img src="docs/images/portable-settings.png" width="46%" alt="Portable settings with the custom editor and tray option">
+</p>
+
 **Try привет** (*hello*) on a US QWERTY keyboard.
 
 | Layout | Keys for привет | Keys for замок |
