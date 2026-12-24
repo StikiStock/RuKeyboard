@@ -24,6 +24,10 @@ foreach ($file in $files) {
 $before = (Get-ChildItem $base).PSChildName
 ./maintenance.exe 0
 if ($LASTEXITCODE) { throw 'Expected an empty machine' }
+$prior=(Resolve-Path native/out/previous.msi).Path
+Invoke-Installer "/i `"$prior`" RKCHECKED=1"
+./maintenance.exe 3
+if ($LASTEXITCODE) { throw 'Expected a previous product' }
 Invoke-Installer "/i `"$package`" RKCHECKED=1"
 try {
     ./maintenance.exe 1

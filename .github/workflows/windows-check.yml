@@ -39,12 +39,14 @@ jobs:
             sha256sum native/out/*.dll native/out/RuBind.msi > pass-$pass
           done
           diff pass-1 pass-2
+          python tests/previous_msi.py
       - uses: actions/upload-artifact@v4
         with:
           name: layout-components
           path: |
             native/out/*.dll
             native/out/RuBind.msi
+            native/out/previous.msi
             native/out/pins.h
           if-no-files-found: error
           retention-days: 7
