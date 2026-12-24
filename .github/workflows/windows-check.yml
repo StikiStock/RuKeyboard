@@ -66,6 +66,8 @@ jobs:
         run: |
           clang -DUNICODE -D_UNICODE -finput-charset=UTF-8 tests/windows-layout.c -luser32 -o windows-layout.exe
           if ($LASTEXITCODE) { exit 1 }
+          clang -DUNICODE -D_UNICODE -finput-charset=UTF-8 tests/maintenance.c -luser32 -lmsi -ladvapi32 -lbcrypt -lshell32 -o maintenance.exe
+          if ($LASTEXITCODE) { exit 1 }
           ./tests/native-install.ps1
 
   downloads:
@@ -81,7 +83,7 @@ jobs:
   windows:
     needs: layouts
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,24 +107,13 @@ jobs:
           }
           python tests/voice.py TinyVoca
           if ($LASTEXITCODE) { exit 1 }
-      - name: Install Zig 0.13.0
+      - name: Install pinned Zig 0.13.0 for Windows x64
         shell: pwsh
         run: |
-          $file = 'zig-windows-x86_64-0.13.0.zip'
-          $sha = 'd859994725ef9402381e557c60bb57497215682e355204d754ee3df75ee3c158'
-          $zip = Join-Path $env:RUNNER_TEMP zig.zip
-          $verified = $false
-          foreach ($base in 'https://ziglang.org/download/0.13.0','https://pkg.hexops.org/zig','https://zigmirror.hryx.net/zig') {
-            curl.exe -fsSL --connect-timeout 12 --max-time 100 "$base/$file" -o $zip
-            if ($LASTEXITCODE -eq 0 -and (Get-FileHash $zip).Hash -eq $sha) {
-              $verified = $true
-              break
-            }
-          }
-          if (!$verified) { throw 'Zig download or checksum failed' }
-          tar.exe -xf $zip -C $env:RUNNER_TEMP
-          if ($LASTEXITCODE -ne 0) { throw "Zig extraction failed" }
-          Join-Path $env:RUNNER_TEMP 'zig-windows-x86_64-0.13.0' >> $env:GITHUB_PATH
+          'ziglang==0.13.0 --hash=sha256:b64b2aa936ebbfeecfbb2611df331a5474edebe1246b98c2f56d6ae4d58b71fc' | Set-Content -Encoding ascii zig.txt
+          python -m pip install --only-binary=:all: --require-hashes -r zig.txt
+          if ($LASTEXITCODE) { exit 1 }
+          python -c "import ziglang,os; print(os.path.dirname(ziglang.__file__))" >> $env:GITHUB_PATH
       - name: Exercise the speech worker through Windows pipes
         shell: cmd
         run: |
@@ -184,6 +175,8 @@ jobs:
         run: |
           zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests\input.c src\features.c src\selection.c src\speech.c src\external.c src\dictionary.c src\russian.c src\popup.c src\phonetics.c -lole32 -loleaut32 -lgdi32 -luser32 -lshell32 -ladvapi32 -lcomctl32 -ldwmapi -lwinmm -o tests\input.exe || exit /b 1
           tests\input.exe || exit /b 1
+          zig cc -Oz tests\layout.c -o tests\layout.exe || exit /b 1
+          tests\layout.exe || exit /b 1
           zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests\speech.c src\external.c -lwinmm -lole32 -o tests\speech.exe || exit /b 1
           tests\speech.exe || exit /b 1
           zig cc -target x86_64-windows-gnu -Oz -DUNICODE -D_UNICODE tests\cards.c src\russian.c src\phonetics.c -luser32 -lgdi32 -o tests\cards.exe || exit /b 1
@@ -201,20 +194,28 @@ jobs:
       - name: Launch and close test keyboard
         shell: pwsh
         run: ./tests/windows-smoke.ps1
-      - name: Build and retest the only public ZIP
+      - name: Exercise engine settings, capture the dialogs and compare idle performance
+        shell: pwsh
+        run: ./tests/client.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-observations
+          path: observations
+          retention-days: 7
+      - name: Build and retest the single development ZIP
         shell: pwsh
         run: |
           Move-Item installed portable
-          Copy-Item src/RuKeyboard.exe,src/OFL.txt,docs/Guide.txt portable
+          Copy-Item src/RuKeyboard.exe,src/OFL.txt,docs/Guide.txt,native/out/RuBind.msi portable
           Move-Item TinyVoca portable/TinyVoca
           $zip='RuKeyboard-windows-x64.zip'
           Push-Location portable
-          python -m zipfile -c "../$zip" RuKeyboard.exe OFL.txt Guide.txt TinyVoca.sha256 TinyVoca RuKeyboard.dict RuKeyboard.fa.dict RuKeyboard.dict.sha256 RuKeyboard.fa.dict.sha256 RuKeyboard.dict.licenses RuKeyboard.fa.dict.licenses
+          python -m zipfile -c "../$zip" RuKeyboard.exe RuBind.msi OFL.txt Guide.txt TinyVoca.sha256 TinyVoca RuKeyboard.dict RuKeyboard.fa.dict RuKeyboard.dict.sha256 RuKeyboard.fa.dict.sha256 RuKeyboard.dict.licenses RuKeyboard.fa.dict.licenses
           if ($LASTEXITCODE) { throw 'Packaging failed' }
           Pop-Location
           python -m zipfile -e $zip extracted
           if ($LASTEXITCODE) { throw 'Extraction failed' }
-          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.0.3.0') { throw 'Wrong file version' }
+          if ((Get-Item extracted/RuKeyboard.exe).VersionInfo.FileVersion -ne '2.1.0.1') { throw 'Wrong file version' }
           python tools/check_package.py verify extracted runtime.json
           if ($LASTEXITCODE) { throw 'Unexpected package contents' }
           foreach ($file in 'Guide.txt','OFL.txt','TinyVoca.sha256','TinyVoca/LICENSE.txt','TinyVoca/VOICE-NOTICE.txt',
@@ -227,7 +228,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Packaged Persian lookup failed' }
           python tests/voice.py extracted/TinyVoca
           if ($LASTEXITCODE) { throw 'Extracted voice test failed' }
-          foreach ($path in $zip,'extracted/RuKeyboard.exe') {
+          foreach ($path in $zip,'extracted/RuKeyboard.exe','extracted/RuBind.msi') {
             (Get-FileHash $path).Hash.ToLower() + '  ' + (Split-Path $path -Leaf) | Add-Content -Encoding ascii hashes.txt
           }
       - uses: actions/upload-artifact@v4

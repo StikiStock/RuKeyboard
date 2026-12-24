@@ -22,9 +22,15 @@ foreach ($file in $files) {
     if (Test-Path "$env:windir\System32\$file") { throw 'Existing file' }
 }
 $before = (Get-ChildItem $base).PSChildName
+./maintenance.exe 0
+if ($LASTEXITCODE) { throw 'Expected an empty machine' }
 Invoke-Installer "/i `"$package`" RKCHECKED=1"
 try {
+    ./maintenance.exe 1
+    if ($LASTEXITCODE) { throw 'App did not recognize the installation' }
     Remove-ItemProperty "$base\$($ids[1])" -Name 'Layout Text'
+    ./maintenance.exe 2
+    if ($LASTEXITCODE) { throw 'App missed an incomplete installation' }
     Invoke-Installer "/i `"$package`" RKCHECKED=1 REINSTALL=ALL REINSTALLMODE=amus"
     for ($i=0; $i -lt 2; $i++) {
         $key = Get-Item "$base\$($ids[$i])"
@@ -32,10 +38,14 @@ try {
         if (!$key.GetValue('Layout Text') -or $key.GetValue('Layout File') -ne $dll) { throw 'Repair incomplete' }
         if ((Get-FileHash "$env:windir\System32\$dll").Hash -ne (Get-FileHash "native/out/$dll").Hash) { throw 'Installed DLL mismatch' }
     }
+    ./maintenance.exe 1
+    if ($LASTEXITCODE) { throw 'App did not recognize the repair' }
     & ./windows-layout.exe
     if ($LASTEXITCODE) { throw "Windows translation failed ($LASTEXITCODE)" }
 } finally {
     Invoke-Installer "/x $product"
+    ./maintenance.exe 0
+    if ($LASTEXITCODE) { throw 'App still sees an installed product' }
     if (Compare-Object $before (Get-ChildItem $base).PSChildName) { throw 'Layout inventory changed' }
     foreach ($file in $files) {
         if (Test-Path "$env:windir\System32\$file") { throw 'Pending file removal' }

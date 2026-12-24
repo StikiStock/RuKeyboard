@@ -11,13 +11,16 @@ def inventory(folder):
 
 
 def verify(root, expected):
-    app = {'RuKeyboard.exe', 'OFL.txt', 'Guide.txt'}
+    app = {'RuKeyboard.exe', 'OFL.txt', 'Guide.txt', 'RuBind.msi'}
     allowed = app | {'TinyVoca.sha256', 'TinyVoca'}
     for name in ('RuKeyboard.dict', 'RuKeyboard.fa.dict'):
         allowed.update((name, name + '.licenses', name + '.sha256'))
     unexpected = {p.name for p in root.iterdir()} ^ allowed
     if unexpected:
         raise SystemExit(f'Unexpected or missing top-level entries: {sorted(unexpected)}')
+    installer = Path(__file__).resolve().parents[1] / 'native/out/RuBind.msi'
+    if (root / 'RuBind.msi').read_bytes() != installer.read_bytes():
+        raise SystemExit('Wrong Windows Installer payload')
     actual = inventory(root)
     for name in app:
         del actual[name]
