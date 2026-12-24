@@ -34,9 +34,9 @@ static void welcome_banner(DRAWITEMSTRUCT *item) {
 static void welcome_page(HWND h,int step) {
     welcomeStep=step;
     InvalidateRect(GetDlgItem(h,800),NULL,FALSE);
-    int control[]={802,803,804,805,806,807,810,811,812,203,211,808};
+    int control[]={802,803,804,805,806,807,810,811,812,203,211,808,813};
     BOOL visible[]={!step,step==1,step==1,step!=2,step!=2,!step,step==2,step==2,
-                    step==2,step==2,step==2,step>0};
+                    step==2,step==2,step==2,step>0,step==2};
     for (int i=0;i<ARRAYSIZE(control);i++)
         ShowWindow(GetDlgItem(h,control[i]),visible[i]?SW_SHOWNA:SW_HIDE);
     SetDlgItemTextW(h,IDOK,step==2?L"Finish":L"Next");
@@ -45,7 +45,7 @@ static void welcome_page(HWND h,int step) {
     EnableWindow(GetDlgItem(h,804),!override);
     LPCWSTR subtitle[]={L"Select a Russian word to see meanings, stress and examples in RuHover.",
         L"Preview the voice for RuSpeak and dictionary examples. Try listening to «Привет! Я изучаю русский язык.»",
-        L"Choose which shortcuts to enable. RU Bind stays off until you activate it. Change shortcuts later in Settings."};
+        L"Portable works immediately. Native adds Windows layouts after approval. You can review setup without installing anything."};
     SetDlgItemTextW(h,801,subtitle[step]);
     if (step==0) {
         int i=pick(h,802)!=0;
@@ -79,7 +79,7 @@ static INT_PTR CALLBACK welcome_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         CheckDlgButton(h,807,GetPrivateProfileIntW(L"Dictionary",L"Remember",0,ini)==1);
         CheckDlgButton(h,203,IsDlgButtonChecked(dialog,203));
         CheckDlgButton(h,211,IsDlgButtonChecked(dialog,211));
-        LPCWSTR actions[]={L"RU Bind     ·     Toggle physical typing",L"RuHover   ·     Look up a word",L"RuSpeak   ·     Read a selection"};
+        LPCWSTR actions[]={L"RuBind     ·     Switch typing",L"RuHover   ·     Look up a word",L"RuSpeak   ·     Read a selection"};
         int ids[]={234,301,321};
         for (int j=0;j<3;j++) {
             WCHAR label[220],key[110];
@@ -127,7 +127,7 @@ static INT_PTR CALLBACK welcome_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
             if (!WritePrivateProfileStringW(L"Dictionary",L"Remember",IsDlgButtonChecked(h,807)?L"1":L"0",ini))
                 warn(h,L"Could not save your history preference.");
             words_init(mainWin,ini);
-            EndDialog(h,1);
+            EndDialog(h,IsDlgButtonChecked(h,813)?2:1);
         }
     } else return FALSE;
     return TRUE;
@@ -136,6 +136,14 @@ static void welcome(void) {
     if (dialog || editor) { settings(); return; }
     returnFocus=GetForegroundWindow();
     if (!CreateDialogW(instance,MAKEINTRESOURCEW(101),mainWin,preferences)) return;
-    DialogBoxParamW(instance,MAKEINTRESOURCEW(109),mainWin,welcome_proc,0);
+    INT_PTR action=DialogBoxParamW(instance,MAKEINTRESOURCEW(109),mainWin,welcome_proc,0);
     if (dialog) finishSettings(dialog,FALSE);
+    if (action==2) {
+        settings();
+        if (dialog) {
+            SendDlgItemMessageW(dialog,243,CB_SETCURSEL,1,0);
+            TabCtrl_SetCurSel(GetDlgItem(dialog,200),1);
+            showTab(dialog,1);
+        }
+    }
 }

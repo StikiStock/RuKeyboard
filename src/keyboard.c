@@ -382,15 +382,18 @@ static void choices(HWND h, int id, LPCWSTR name) {
 }
 
 #include "downloads.h"
+#include "native_setup.h"
+#include "input_settings.h"
 static void showTab(HWND h, int current) {
     static const int ids[][20] = {{208, 206, 215, 214, 209, 207, 216, 217, 210, 218, 219, 220, 221},
-                                  {213, 212, 238, 222, 223, 242, 233, 225, 234, 235, 239},
+                                  {251, 243, 213, 222, 223, 249, 233, 225, 234, 235},
                                   {226, 201, 202, 205, 203, 211, 227, 228, 229, 230, 236, 237, 240, 241},
                                   {300,301,302,303,304,305,306,308,309,310,311,312,313,314,315,316},
                                   {320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337}};
     for (int page = 0; page < ARRAYSIZE(ids); page++)
         for (int i = 0; ids[page][i]; i++)
             ShowWindow(GetDlgItem(h, ids[page][i]), page == current ? SW_SHOWNA : SW_HIDE);
+    selectInputPage(h,current==1);
     InvalidateRect(h, NULL, TRUE);
 }
 static LPCWSTR captions[] = {L"Appearance", L"Keyboard", L"General", L"Dictionary", L"Speech"};
@@ -467,6 +470,7 @@ static void syncOptions(HWND h) {
 static void initExtras(HWND h) {
     previousOptions = options;
     features_dialog(h, FALSE);
+    initInputSettings(h);
     initTabs(h);
     SendDlgItemMessageW(h, 220, TBM_SETRANGE, TRUE, MAKELPARAM(MIN_OPACITY, 100));
     SendDlgItemMessageW(h, 220, TBM_SETPAGESIZE, 0, 5);
@@ -497,6 +501,10 @@ static void restoreDefaults(HWND h) {
     theme = face = 0;
     bold = FALSE;
     mapping.selected = STANDARD;
+    SendDlgItemMessageW(h,243,CB_SETCURSEL,0,0);
+    SendDlgItemMessageW(h,244,CB_SETCURSEL,0,0);
+    CheckDlgButton(h,249,TRUE);
+    selectInputPage(h,TabCtrl_GetCurSel(GetDlgItem(h,200))==1);
     SendDlgItemMessageW(h, 234, HKM_SETHOTKEY, MODE_DEFAULT, 0);
     features_dialog(h, TRUE);
     showKey(h, DEFAULT_KEY);
@@ -558,7 +566,9 @@ static BOOL stageSettings(WCHAR *path, WORD show, WORD mode) {
         return FALSE;
     const struct { LPCWSTR name; int value; } values[] = {
         {L"HideOnClose", options.hideOnClose}, {L"Opacity", options.opacity}, {L"Sounds", options.sounds},
-        {L"TrayBind", options.trayBind},
+        {L"TrayBind", options.trayBind}, {L"InputEngine", nativeChoice(dialog)},
+        {L"NativePreset", SendDlgItemMessageW(dialog,244,CB_GETCURSEL,0,0)==PHONETIC},
+        {L"Highlight", IsDlgButtonChecked(dialog,249)==BST_CHECKED},
         {L"Punctuation", options.punctuation},
         {L"Hover", options.opaqueHover}, {L"LetterSize", options.zoom},
         {L"Hints", options.hints}, {L"Snap", options.snap}, {L"LockMove", options.lockMove},
@@ -728,6 +738,19 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case 335:
             features_command(h, LOWORD(wp));
             return TRUE;
+        case 243:
+            if (HIWORD(wp)==CBN_SELCHANGE) selectInputPage(h,TRUE);
+            return TRUE;
+        case 246:
+        case 247:
+            manageLayouts(h,LOWORD(wp)==247);
+            if (LOWORD(wp)==247 && setupState()==ABSENT)
+                SendDlgItemMessageW(h,243,CB_SETCURSEL,0,0);
+            selectInputPage(h,TRUE);
+            return TRUE;
+        case 248:
+            languageSettings(h);
+            return TRUE;
         case 238:
             editLayout(h);
             return TRUE;
@@ -816,6 +839,10 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     L"This global shortcut can block normal typing in other apps. Use it anyway?",
                     TITLE, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
                 return TRUE;
+            if (nativeChoice(h) && setupState()!=READY) {
+                warn(h,L"Install or repair Native in Keyboard settings first, or choose Portable input.");
+                return TRUE;
+            }
             preview(h);
             if (!features_prepare(h, k, nextMode))
                 return TRUE;
@@ -826,6 +853,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 return TRUE;
             }
             features_commit();
+            commitInput(h);
             finishSettings(h, TRUE);
             return TRUE;
         }
@@ -873,171 +901,15 @@ static void settings(void) {
     SetForegroundWindow(dialog);
 }
 #include "welcome.h"
-static HHOOK physicalHook;
-static UINT shiftsHeld;
-static BOOL physicalWanted, hardwareShift, hardwareCaps, backHeld;
-static DWORD lastAccentTime;
-static HWND accentFocus;
-enum { RELEASED, TRANSLATED, FORWARDED };
-static BYTE routes[64];
-static DWORD highlightUntil[64];
-enum { PHYSICAL_FEEDBACK = WM_APP + 10, LIGHT_TIMER = 7 };
-static BOOL upperCase(void) { return (caps ^ hardwareCaps) != (shift || hardwareShift); }
-static BOOL isHeld(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
-static BOOL bypassModifiers(void) {
-    return isHeld(VK_CONTROL) || isHeld(VK_MENU) || isHeld(VK_LWIN) || isHeld(VK_RWIN);
-}
-static void bindTip(void) {
-    lstrcpyW(tray.szTip, physicalHook ? TITLE L"  ·  RU Bind ON" : TITLE);
-    if (added) Shell_NotifyIconW(NIM_MODIFY, &tray);
-}
-// This callback translates letters, punctuation and the combining stress mark. No text is collected.
-// Rendering and audio are dispatched after the hook returns.
-static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
-    if (code != HC_ACTION || !physicalHook)
-        return CallNextHookEx(NULL, code, event, data);
-    const KBDLLHOOKSTRUCT *key = (const KBDLLHOOKSTRUCT *)data;
-    if (key->flags & LLKHF_INJECTED)
-        return CallNextHookEx(NULL, code, event, data);
-    BOOL up = (key->flags & LLKHF_UP) != 0;
-    UINT vk = key->vkCode;
-    UINT scan = key->scanCode;
-    if (!scan)
-        scan = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
-    HWND fg = GetForegroundWindow();
-    BOOL skip = menuActive || recording || !fg || fg == mainWin || fg == dialog ||
-                (!options.trayBind && !IsWindowVisible(mainWin)) || (dialog && GetAncestor(fg, GA_ROOTOWNER) == mainWin);
-    if (vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_SHIFT) {
-        UINT side = vk == VK_RSHIFT || (vk == VK_SHIFT && scan == 0x36) ? 2 : 1;
-        if (!up && (shiftsHeld & side))
-            return CallNextHookEx(NULL, code, event, data);
-        shiftsHeld = up ? shiftsHeld & ~side : shiftsHeld | side;
-        hardwareShift = shiftsHeld != 0;
-        PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, !up && !skip && !bypassModifiers() ? 1 : 0);
-        return CallNextHookEx(NULL, code, event, data);
-    }
-    if (vk == VK_CAPITAL) {
-        if (!up && !isHeld(VK_CAPITAL))
-            hardwareCaps = !hardwareCaps;
-        PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, !up && !skip ? 1 : 0);
-        return CallNextHookEx(NULL, code, event, data);
-    }
-    if (vk == VK_BACK && up)
-        backHeld = FALSE;
-    if (key->flags & LLKHF_EXTENDED)
-        return CallNextHookEx(NULL, code, event, data);
-    if (!scan || scan >= ARRAYSIZE(routes))
-        return CallNextHookEx(NULL, code, event, data);
-    if (up) {
-        BYTE route = routes[scan];
-        routes[scan] = RELEASED;
-        if (route != TRANSLATED)
-            return CallNextHookEx(NULL, code, event, data);
-        PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, 0);
-        return 1;
-    }
-    // Once a real down reaches Windows, let its repeats and release through,
-    // even if Ctrl, Alt, Win or the foreground window changes mid-press.
-    if (routes[scan] == FORWARDED)
-        return CallNextHookEx(NULL, code, event, data);
-    int shiftFlag = hardwareShift ? HOTKEYF_SHIFT : 0;
-    BOOL showChord =
-        registered && vk == LOBYTE(shortcut) && (HIBYTE(shortcut) & ~HOTKEYF_EXT) == shiftFlag;
-    BOOL modeChord =
-        modeId && vk == LOBYTE(modeKey) && (HIBYTE(modeKey) & ~HOTKEYF_EXT) == shiftFlag;
-    BOOL bypass = skip || bypassModifiers() || (key->flags & LLKHF_ALTDOWN) ||
-                  showChord || modeChord;
-    if (vk == VK_SPACE || vk == VK_BACK || vk == VK_RETURN) {
-        if (bypass)
-            return CallNextHookEx(NULL, code, event, data);
-        int sound = vk == VK_BACK ? (backHeld ? 3 : 2) : 1;
-        if (vk == VK_BACK)
-            backHeld = TRUE;
-        PostMessageW(mainWin, PHYSICAL_FEEDBACK, scan, sound);
-        return CallNextHookEx(NULL, code, event, data);
-    }
-    // US slash and backslash positions are free in all three arrangements.
-    WCHAR symbol = 0;
-    if (scan == 0x07 && (hardwareShift || shift || routes[scan] == TRANSLATED))
-        symbol = L'?';
-    else if (options.punctuation && (hardwareShift || shift || routes[scan] == TRANSLATED) &&
-             (scan == 0x02 || scan == 0x05 || scan == 0x08))
-        symbol = scan == 0x02 ? L'!' : scan == 0x05 ? L';' : L':';
-    else if (scan == 0x35)
-        symbol = (hardwareShift || shift) ? L',' : L'.';
-    else if (scan == 0x2b && (!hardwareShift || routes[scan] == TRANSLATED))
-        symbol = 0x0301;
-    else {
-        for (int r = 0; r < 3 && !symbol; r++)
-            for (int c = 0; scans[r][c]; c++)
-                if (scans[r][c] == scan) {
-                    symbol = activeLayout()->letters[rowStart[r] + c];
-                    if (upperCase())
-                        CharUpperBuffW(&symbol, 1);
-                    break;
-                }
-    }
-    if (!symbol || bypass)
-        goto forward;
-    // Auto-repeat must not stack combining accents on a single vowel.
-    if (symbol == 0x0301 && routes[scan] == TRANSLATED)
-        return 1;
-    INPUT pair[2] = {0};
-    pair[0].type = INPUT_KEYBOARD;
-    pair[0].ki.wScan = symbol;
-    pair[0].ki.dwFlags = KEYEVENTF_UNICODE;
-    pair[1] = pair[0];
-    pair[1].ki.dwFlags |= KEYEVENTF_KEYUP;
-    UINT sent = SendInput(2, pair, sizeof(INPUT));
-    if (!sent)
-        goto forward;
-    if (sent == 1)
-        SendInput(1, pair + 1, sizeof(INPUT));
-    accentFocus = NULL;
-    routes[scan] = TRANSLATED;
-    shift = FALSE;
-    PostMessageW(mainWin, PHYSICAL_FEEDBACK, scan, 1);
-    return 1;
-forward:
-    if (routes[scan] == TRANSLATED)
-        PostMessageW(mainWin, PHYSICAL_FEEDBACK, 0, 0);
-    routes[scan] = FORWARDED;
-    return CallNextHookEx(NULL, code, event, data);
-}
-static void suspendPhysical(void) {
-    if (physicalHook)
-        UnhookWindowsHookEx(physicalHook);
-    physicalHook = NULL;
-    bindTip();
-    shiftsHeld = 0;
-    hardwareShift = hardwareCaps = backHeld = FALSE;
-    ZeroMemory(routes, sizeof(routes));
-    ZeroMemory(highlightUntil, sizeof(highlightUntil));
-    KillTimer(mainWin, LIGHT_TIMER);
-}
-static void setPhysical(BOOL on) {
-    suspendPhysical();
-    physicalWanted = on;
-    if (on) {
-        shiftsHeld = (isHeld(VK_LSHIFT) ? 1 : 0) | (isHeld(VK_RSHIFT) ? 2 : 0);
-        hardwareShift = shiftsHeld != 0;
-        hardwareCaps = (GetKeyState(VK_CAPITAL) & 1) != 0;
-        physicalHook = SetWindowsHookExW(WH_KEYBOARD_LL, translatePhysical, instance, 0);
-        if (!physicalHook) {
-            physicalWanted = hardwareShift = hardwareCaps = FALSE;
-            warn(mainWin, L"Could not enable physical keyboard mode. Normal typing is unchanged.");
-        }
-    }
-    bindTip();
-    refreshLayout();
-}
+#include "portable_input.h"
+#include "native_input.h"
 
 #include "editor.h"
 
 static void hideKeyboard(void) {
     KillTimer(mainWin, 2);
     edge = 0;
-    if (!options.trayBind) suspendPhysical();
+    if (!options.trayBind && !nativeEngine) suspendPhysical();
     if (dialog) {
         recording = FALSE;
         showKey(dialog, candidate);
@@ -1081,7 +953,9 @@ static void menu(void) {
     POINT p;
     GetCursorPos(&p);
     AppendMenuW(m, MF_STRING, 1, IsWindowVisible(mainWin) ? L"Hide keyboard" : L"Show keyboard");
-    AppendMenuW(m, MF_STRING | (physicalHook ? MF_CHECKED : 0) | (editor ? MF_GRAYED : 0), 14, L"RU Bind");
+    observeInput();
+    AppendMenuW(m, MF_STRING | (bindActive() ? MF_CHECKED : 0) | (editor ? MF_GRAYED : 0), 14,
+                nativeEngine ? L"RuBind  ·  Windows" : L"RuBind  ·  Portable");
     AppendMenuW(m, MF_STRING, 2, L"Settings…");
     features_menu(m);
     AppendMenuW(m, MF_STRING, 11, L"Vocabulary…");
@@ -1109,11 +983,7 @@ static void menu(void) {
         SetForegroundWindow(prev);
     if (cmd == 1)
         toggle();
-    if (cmd == 14) {
-        BOOL enable = !physicalHook;
-        if (!options.trayBind && !IsWindowVisible(mainWin)) toggle();
-        setPhysical(enable);
-    }
+    if (cmd == 14) toggleInput();
     if (cmd == 2)
         settings();
     if (cmd == 11) vocabulary(mainWin);
@@ -1324,7 +1194,7 @@ static void press(Key k) {
         return;
     }
     if (k.action == PHYSICAL) {
-        setPhysical(!physicalWanted);
+        toggleInput();
         return;
     }
     if (k.action == HIDE) {
@@ -1395,8 +1265,9 @@ static void layout(int w, int h) {
     add(end - b, 0, b, b, QUIT, L"×");
     int modeWidth = limit(header * 17 / 10, 58, 86);
     add(modeLeft, 0, modeWidth, b, PHYSICAL, L"");
-    LPCWSTR letters = activeLayout()->letters;
-    BOOL showHints = physicalHook || options.hints == 1 || (!options.hints && mapping.selected == PHONETIC);
+    int displayed=observed>=0 ? observed : nativeEngine ? nativePreset : mapping.selected;
+    LPCWSTR letters=displayed==CUSTOM ? mapping.custom.letters : presets[displayed].letters;
+    BOOL showHints = bindActive() || options.hints==1 || (!options.hints && displayed==PHONETIC);
     for (int i = 0; i < 3; i++, y += row) {
         x = pad;
         if (i) {
@@ -1715,7 +1586,11 @@ static void updateTips(HWND h) {
         shortcutText(modeKey, modeTip, TRUE);
         lstrcatW(modeTip, L" – ");
     }
-    lstrcatW(modeTip, physicalHook
+    lstrcatW(modeTip, nativeEngine ?
+        (observed>=0 ? L"Windows input active. Return to your previous layout or use Win+Space." :
+         L"Request your RuBind Windows layout. You can also use Win+Space.") :
+        observed>=0 ? L"Windows layout active. Switch away with Win+Space to use Portable." :
+        physicalHook
         ? L"Return to normal typing."
         : L"Type Russian with your physical keyboard.\r\n"
           L"US positions: / period, Shift+/ comma, Shift+6 ?, backslash stress.");
@@ -1804,9 +1679,9 @@ static void paint(HWND h) {
         BOOL top = k.action >= THEME;
         BOOL active = (k.action == CAPS && (caps ^ hardwareCaps)) ||
                       (k.action == SHIFT && (shift || hardwareShift)) ||
-                      (k.action == PHYSICAL && physicalHook) ||
-                      (physicalHook && k.scan &&
-                       (routes[k.scan] == TRANSLATED || (highlightUntil[k.scan] &&
+                      (k.action == PHYSICAL && bindActive()) ||
+                      (highlight && bindActive() && k.scan &&
+                       ((observed>=0 ? lit[k.scan] : routes[k.scan]==TRANSLATED) || (highlightUntil[k.scan] &&
                                          (LONG)(highlightUntil[k.scan] - GetTickCount()) > 0)));
         COLORREF bg = active ? p->selected : p->base, fg = active ? p->accent : p->ink;
         if (!top) {
@@ -2092,10 +1967,11 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CAPTURECHANGED:
     case WM_SHOWWINDOW:
         if (msg == WM_SHOWWINDOW && h == mainWin) {
-            if (!wp && !options.trayBind)
+            if (!wp && !options.trayBind && !nativeEngine)
                 suspendPhysical();
-            else if (wp && !editor && physicalWanted && !physicalHook)
+            else if (wp && !editor && physicalWanted && !physicalHook && !nativeEngine)
                 setPhysical(TRUE);
+            inputVisibility(!!wp);
         }
         stopBackspace(h);
         break;
@@ -2246,8 +2122,14 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         else
             menu();
         return 0;
+    case WM_INPUT:
+        rawFeedback((HRAWINPUT)lp);
+        break; // Let DefWindowProc perform the required raw input cleanup.
+    case WM_INPUTLANGCHANGE:
+        observeInput();
+        break;
     case PHYSICAL_FEEDBACK:
-        if (physicalHook && IsWindowVisible(h)) {
+        if (bindActive() && IsWindowVisible(h)) {
             if (wp && wp < 64) {
                 highlightUntil[wp] = GetTickCount() + 115;
                 SetTimer(h, LIGHT_TIMER, 120, NULL);
@@ -2261,6 +2143,8 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     case WM_TIMER:
+        if (wp == INPUT_TICK) { observeInput(); return 0; }
+        if (wp == SWITCH_CHECK) { verifySwitch(); return 0; }
         if (wp == LEARN_TIMER) {
             features_tick(dialog);
             return 0;
@@ -2293,12 +2177,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 showKey(dialog, modeKey);
                 return 0;
             }
-            if (!IsWindowVisible(h) && !options.trayBind) {
-                physicalWanted = FALSE;
-                toggle();
-                setPhysical(TRUE);
-            } else
-                setPhysical(!physicalWanted);
+            toggleInput();
             return 0;
         }
         if (!registered || wp != shortcut)
@@ -2333,6 +2212,8 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(h);
         return 0;
     case WM_DESTROY:
+        inputVisibility(FALSE);
+        KillTimer(h,SWITCH_CHECK);
         KillTimer(h, 1);
         KillTimer(h, 2);
         suspendPhysical();
@@ -2414,6 +2295,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
             face = i;
     bold = readInt(L"Bold", 0) != 0;
     loadLayout();
+    loadInput();
     if (damagedLayout)
         warn(NULL, L"Could not read the custom layout. The saved letters were left untouched.");
     loadScript();
@@ -2465,6 +2347,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     }
     updateTips(mainWin);
     features_init(mainWin, ini, exe);
+    configureEngine(FALSE);
     // Register once, after a successful launch. Never restore a removed entry
     // on subsequent runs or take over a different portable installation.
     if (freshProfile &&
@@ -2479,6 +2362,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     if (freshProfile && lstrcmpiW(args,L"/tray")) welcome();
 #else
     if (!lstrcmpiW(args,L"/welcome")) welcome();
+    if (!lstrcmpiW(args,L"/keyboard")) {
+        settings();
+        if (dialog) {
+            TabCtrl_SetCurSel(GetDlgItem(dialog,200),1);
+            showTab(dialog,1);
+        }
+    }
 #endif
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
