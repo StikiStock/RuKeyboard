@@ -1,11 +1,15 @@
-RuKeyboard for Windows 10 and 11 (x64)
+RuKeyboard for Windows 10 and 11 (x64) · Development preview
 ======================================
 
 Right-click RuKeyboard-windows-x64.zip and choose Extract All. Choose a
 folder you can write to, then open it and double-click RuKeyboard.exe.
 Keep TinyVoca beside the app. Both offline voices, Python and the Visual
 C++ runtime files are included, along with both dictionaries. The EXE is unsigned.
-The visual reference was the keyboard at en.openrussian.org.
+RuBind.msi contains the two optional Windows layouts. Keep it beside
+RuKeyboard.exe. The app, installer and layouts are unsigned. Compare the
+ZIP SHA-256 with the value from your trusted build before running it.
+For a first test, use a spare Windows account on a disposable machine.
+The optional installer changes that machine for all users.
 
 Settings
 --------
@@ -42,7 +46,7 @@ controls its font. An old Tahoma preference reverts to Segoe UI.
 
 Keyboard
 --------
-Choose Standard (ЙЦУКЕН), Phonetic (QWERTY) or Custom. All work without
+In Portable, choose Standard (ЙЦУКЕН), Phonetic (QWERTY) or Custom. All work without
 installing Russian in Windows. Choose when to display Latin hints in
 Settings > Keyboard. Enabled hints stay visible at every window size.
 Physical mode always shows hints, even when your preference is Off.
@@ -71,8 +75,56 @@ Reset all to defaults selects Standard. If the stored arrangement is unreadable,
 RuKeyboard warns you and avoids using it. Back up the INI before replacing
 it. A newer layout may not be recognized by older builds.
 
-Physical keyboard mode (Bind mode)
-----------------------------------
+RuBind · Native Windows input
+-----------------------------
+1. Open Settings > Keyboard. Choose Native Windows input. You can also
+   open this screen from the last step of Welcome. No setup runs at launch.
+2. Choose Install and approve the Windows prompt only after verifying the
+   download. Both layouts are installed. Cancel in Settings only discards
+   app preferences. It cannot undo completed Windows Installer operations.
+3. Open Language settings. Under Russian, open Language options and Add a
+   keyboard. Add Russian (RuBind Standard), Russian (RuBind Phonetic) or
+   both. If Russian is missing, add it yourself in Windows without making
+   it your display language. Windows may need a connection for language
+   features. Sign out and back in if the keyboards have not appeared.
+4. Choose the shortcut layout in RuKeyboard and Save. In a text field,
+   use Win+Space or the taskbar to select the actual keyboard. The RU badge
+   tracks the focused window. Ctrl+Alt+R requests a switch to your chosen
+   layout and back to the last observed non-Russian layout. If Windows or
+   the target refuses, switch manually. No language is forced on exit.
+
+Windows owns repeats, shortcuts and key releases. Tap backslash once after
+the vowel in молоко to get молоко́. The mark is U+0301, with no pending key.
+Holding it may insert several marks. Backspace can delete a mark or a
+complete grapheme depending on the editor. On screen, click Ударение.
+Use / for period, Shift+/ for comma, Shift+6 for ?, Shift+1 for !,
+Shift+4 for ; and Shift+7 for :. Native uses the Russian number row.
+Raw-input programs may ignore text layouts. Hiding or exiting RuKeyboard
+does not change Windows typing. Win+Space remains available after exit.
+Highlights and physical key sounds use visible-only feedback. Keep the
+keyboard hidden when typing private text. No physical input history is kept.
+
+Migration, repair and rollback
+------------------------------
+Exit the old copy first. Back up RuKeyboard.ini, RuKeyboard.ini.words,
+custom dictionaries and any altered voice files. Test in a separate folder
+with copies of your INI and words file. Older profiles start on Portable.
+Your saved custom arrangement, dictionary and speech choices are separate
+from the Native shortcut layout. Startup and tray defaults are unchanged.
+
+To return immediately, switch Windows to another keyboard, select Portable
+input and Save. To remove the system layouts, first remove both RuBind
+entries from each account's keyboard list in Windows. Keep at least one
+other keyboard. Sign out if either RuBind layout is loaded. Select Native
+in Settings > Keyboard and choose Remove. Save Portable. Windows Installed
+apps also lists RuBind Russian keyboards. Do not delete system DLLs.
+For a damaged or older installation choose Repair or Update in the same
+panel. Follow any restart prompt. A conflicting or newer installation is
+left alone. After cancelled elevation, check the status before retrying.
+To roll back the app, exit it and restore the old folder and backup files.
+
+RuBind · Portable input
+-----------------------
 Click the keyboard icon in the top bar or press Ctrl+Alt+R. The
 button changes from Off to RU. Press it again to return to normal input.
 To change the global shortcut, open Settings > Keyboard, click the shortcut
@@ -98,15 +150,15 @@ Keys outside the three rows keep their normal function.
         з х ц ж б н м ь ю
 
 In Bind mode, use / for a period, Shift+/ for a comma and Shift+6 for a
-question mark. In Settings > Keyboard, optional RU Bind punctuation adds
+question mark. In Settings > Keyboard, optional Extra punctuation adds
 Shift+1 (!), Shift+4 (;) and Shift+7 (:). Press backslash after a vowel
 for a combining stress mark. Holding backslash adds only one mark.
 These bindings use US key positions on all three layouts.
 
 Settings > Keyboard includes an optional tray setting, off by default.
 
-Keep RU Bind active in tray lets you hide the keyboard with Ctrl+Alt+K
-and switch RU Bind on or off with Ctrl+Alt+R while hidden. The tray menu
+Keep RuBind active in tray lets you hide the keyboard with Ctrl+Alt+K
+and switch RuBind on or off with Ctrl+Alt+R while hidden. The tray menu
 shows its state. Otherwise hiding suspends the keyboard hook and the
 mode shortcut brings the keyboard back.
 
@@ -292,7 +344,7 @@ General and controls
 
 Rebuild on Windows
 ------------------
-1. Extract the complete ZIP. Download Zig 0.13.0 for Windows x86_64 from
+1. Get the source checkout. Download Zig 0.13.0 for Windows x86_64 from
    https://ziglang.org/download/ and extract the compiler.
 2. Open Command Prompt in the extracted src folder. Put the directory
    containing zig.exe on PATH for this session, adjusting the path below.
@@ -306,6 +358,7 @@ Rebuild on Windows
    The first build can take several minutes while Zig populates its cache.
    For Tiny-Voca, open Downloads and choose Repair bundled voices.
 
+To bundle native setup, see docs/Development.md in the repository.
 For an isolated development build, run build.cmd test. RuKeyboardTest.exe
 uses RuKeyboardTest.ini, a simulated startup key and a separate instance
 name. It skips legacy migration. Exit the normal app first to avoid global

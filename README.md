@@ -4,20 +4,22 @@
     <img src="docs/images/logo-light.svg" width="64" height="64" alt="">
   </picture>
   <h1>RuKeyboard</h1>
-  <p><strong>Type Russian on your own keyboard, look up a word, and hear it in a sentence.</strong></p>
-  <p>Native Windows 10/11 app · Portable · Offline speech and lookup</p>
+  <p><strong>Type, understand and hear Russian.</strong></p>
+  <p>Windows 10 and 11 x64 · RuBind · RuHover · RuSpeak</p>
   <p>
-    <strong><a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">Download for Windows x64</a></strong>
+    <strong><a href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip">Download stable v2.0.3 for Windows x64</a></strong>
   </p>
-  <p><a href="#ru-bind">RU Bind</a> &nbsp; · &nbsp; <a href="#ruhover">RuHover</a> &nbsp; · &nbsp; <a href="#ruspeak">RuSpeak</a> &nbsp; · &nbsp; <a href="#themes-and-handwriting">Themes</a></p>
+  <p><a href="#rubind">RuBind</a> &nbsp; · &nbsp; <a href="#ruhover">RuHover</a> &nbsp; · &nbsp; <a href="#ruspeak">RuSpeak</a> &nbsp; · &nbsp; <a href="#themes-and-handwriting">Themes</a></p>
 </div>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/bind-dusk.png">
-    <img src="docs/images/bind-mist.png" width="704" alt="RU Bind on the Standard layout. The F key lights up as you type а.">
+    <img src="docs/images/bind-mist.png" width="704" alt="RuBind on the Standard layout. The F key lights up as you type а.">
   </picture>
 </p>
+
+> **Development preview.** The stable download above uses Portable input. This branch adds two optional Windows keyboards. See the [test checklist](docs/NativeTesting.md) and [design decision](docs/NativeInput.md) before trying the unsigned preview.
 
 ## Get started
 
@@ -25,7 +27,7 @@
 2. Right-click the ZIP, choose **Extract All** and pick a folder you can write to, such as Documents.
 3. Open the extracted folder and double-click **RuKeyboard.exe**. Keep the **TinyVoca** folder beside it. Both dictionaries, both Russian voices and their runtime are included.
 
-Leave Windows set to English. Click in your editor, then click a Cyrillic letter on the floating keyboard to type it at the cursor. Speech starts on demand. Typing, lookup and speech work offline from the first launch.
+Click in your editor, then click a Cyrillic letter on the floating keyboard to type it at the cursor. Speech starts on demand. Typing, lookup and speech work offline from the first launch.
 
 On a fresh install, **Launch on startup** and **Minimize to tray on close** are enabled. RuKeyboard starts in the tray at Windows sign-in. Click the tray icon to reopen it or right-click and choose **Exit** to quit. Change either setting in **Settings → General**. Upgrades keep your preferences.
 
@@ -33,7 +35,7 @@ On a fresh install, **Launch on startup** and **Minimize to tray on close** are 
 
 1. **Dictionary** — Choose English, فارسی or both. Both dictionaries are ready to use. To save your last 100 lookups on this device, enable history.
 2. **Speech** — Choose a voice and click **Listen**. Tiny-Voca Female is selected by default.
-3. **Shortcuts** — Choose your tools, review startup and tray settings, then click **Finish**. RU Bind starts in its off state even with the shortcut enabled.
+3. **Shortcuts** — Choose your tools, review startup and tray settings, then click **Finish**. Portable starts off. In the preview, you can open Native setup after Finish. Opening setup makes no system changes.
 
 **Skip setup** keeps the original preferences. To run it again, right-click the tray icon or keyboard header and choose **Welcome setup**. Existing users can open it the same way.
 
@@ -47,30 +49,42 @@ Downloads use Windows PowerShell and contact GitHub on request. RuKeyboard verif
 
 | Feature | Shortcut | To get started |
 | :--- | :--- | :--- |
-| **RU Bind** | <kbd>Ctrl+Alt+R</kbd> | Focus a text field. |
+| **RuBind** | <kbd>Ctrl+Alt+R</kbd> | Focus a text field. |
 | **RuHover** | <kbd>Ctrl+Alt+D</kbd> | Enable under **Dictionary**. Select a word. |
 | **RuSpeak** | <kbd>Ctrl+Alt+S</kbd> | Enable under **Speech**. Select a passage. |
 
 These are the default shortcuts. Click the gear to open Settings and **Save** to keep changes. RuHover and RuSpeak work even when the keyboard is hidden.
 
-## RU Bind
+## RuBind
 
-Press **Ctrl+Alt+R** to type Russian with your physical keyboard. The toolbar switches from **Off** to **RU**. Follow the small Latin hints on the keys. Each Russian letter lights up as you type it. Try **привет** (*hello*) on a US QWERTY keyboard.
+Choose **Settings → Keyboard → Input engine**. Both modes use the same Russian letter positions. Click the floating keys in either mode, even when physical typing is off.
+
+| | Native Windows input · Preview | Portable input |
+| --- | --- | --- |
+| Setup | Administrator approval once, then add a keyboard in Windows | Ready without installation |
+| Switch | Win+Space or the taskbar. Ctrl+Alt+R requests a switch in the focused app | Ctrl+Alt+R toggles translation |
+| After exiting | Windows keeps the selected layout | Translation stops |
+| Layouts | Standard and Phonetic | Both presets plus the Custom editor |
+| Held keys | Windows handles key-down, repeat and release | Mapped letters are sent as Unicode text |
+
+**Set up Native.** Verify your unsigned test ZIP. Extract all files, keeping `RuBind.msi` next to the executable. Select **Native Windows input → Install** and approve both layouts. Open **Language settings → Russian → Language options → Add a keyboard**. Choose **Russian (RuBind Standard)** or **Russian (RuBind Phonetic)**. Select your preferred shortcut layout in RuKeyboard and **Save**. Use **Win+Space** to start typing. Some apps ignore layout text or decline switch requests.
+
+**Try привет** (*hello*) on a US QWERTY keyboard.
 
 | Layout | Keys for привет | Keys for замок |
 | :--- | :--- | :--- |
 | Standard · ЙЦУКЕН | `ghbdtn` | `pfvjr` |
 | Phonetic · QWERTY | `priwet` | `zamok` |
 
-Choose your layout in **Settings → Keyboard**. On Phonetic, <kbd>W</kbd> gives **в** and <kbd>V</kbd> gives **ж**. For a custom layout, choose **Customize**, swap letters by clicking or dragging, then choose **Use layout → Save**.
+Choose your layout in **Settings → Keyboard**. On Phonetic, <kbd>W</kbd> gives **в** and <kbd>V</kbd> gives **ж**. For a custom layout, choose Portable, then **Customize**, swap letters by clicking or dragging, then choose **Use layout → Save**.
 
 **Mark the stress** by pressing <kbd>&#92;</kbd> immediately after a vowel, as in **молоко́**. On screen, click **Ударение** instead.
 
-Press **Ctrl+Alt+R** again to return to normal typing. **Ctrl+Alt+K** hides the keyboard and, by default, suspends RU Bind until you bring it back. Each launch starts with RU Bind off.
+In Native, tap the stress key once. Holding it can repeat the mark. Use **Win+Space** to leave Russian even after closing the app. In Portable, press **Ctrl+Alt+R** again to stop translating. Switch Windows away from its RuBind keyboards before using Portable.
 
 ### Type with the keyboard hidden
 
-Enable **Settings → Keyboard → Keep RU Bind active in tray** and click **Save**. Hide the keyboard with **Ctrl+Alt+K**. Press **Ctrl+Alt+R** to switch Russian typing on or off without reopening the window. The tray menu shows whether RU Bind is active.
+Native works while hidden. For Portable, enable **Settings → Keyboard → Keep RuBind active in tray** and click **Save**. Hide the keyboard with **Ctrl+Alt+K**. Press **Ctrl+Alt+R** to switch Russian typing on or off without reopening the window. The tray menu shows whether RuBind is active.
 
 ## RuHover
 
@@ -144,8 +158,8 @@ Click the palette to cycle through six themes. Right-click it to pick one direct
   <img src="docs/images/phonetic-white.png" width="350" alt="White theme with Phonetic keys">
   <img src="docs/images/phonetic-dark.png" width="350" alt="Dark theme with Phonetic keys">
   <br>
-  <img src="docs/images/bind-mist.png" width="350" alt="Mist theme with RU Bind on">
-  <img src="docs/images/bind-slate.png" width="350" alt="Slate theme with RU Bind on">
+  <img src="docs/images/bind-mist.png" width="350" alt="Mist theme with RuBind on">
+  <img src="docs/images/bind-slate.png" width="350" alt="Slate theme with RuBind on">
   <br>
   <img src="docs/images/hand-ivory.png" width="350" alt="Ivory theme with handwritten Cyrillic">
   <img src="docs/images/hand-dusk.png" width="350" alt="Dusk theme with handwritten Cyrillic">
@@ -176,10 +190,10 @@ Select the text and copy it with **Ctrl+C**. Press **Ctrl+Alt+D** for one word o
 <details>
 <summary><strong>Typing, moving the keyboard and changing shortcuts</strong></summary>
 
-- In RU Bind, <kbd>/</kbd> types a period and <kbd>Shift</kbd> + <kbd>/</kbd> types a comma. The key hints show `/` for period and `S+/` for comma. Press <kbd>Shift</kbd> + <kbd>6</kbd> for **?**. Bindings use US key positions. Enable **RU Bind punctuation** in **Settings → Keyboard** to add **Shift+1** for `!`, **Shift+4** for `;` and **Shift+7** for `:`.
+- In RuBind, <kbd>/</kbd> types a period and <kbd>Shift</kbd> + <kbd>/</kbd> types a comma. The key hints show `/` for period and `S+/` for comma. Press <kbd>Shift</kbd> + <kbd>6</kbd> for **?**. Bindings use US key positions. Native includes Russian number-row punctuation. In Portable, enable **Extra punctuation** in **Settings → Keyboard** to add **Shift+1** for `!`, **Shift+4** for `;` and **Shift+7** for `:`.
 - On screen, click **Shift** for one capital or **Caps** for several. Hold **Backspace** to repeat. Move off the key to stop.
 - Drag the header to move the keyboard, or an edge to resize it. Right-click the header to lock its position or size.
-- Change the RU Bind shortcut in **Settings → Keyboard** and the show/hide shortcut in **Settings → General**. RuHover and RuSpeak have their own shortcuts under **Dictionary** and **Speech**.
+- Change the RuBind shortcut in **Settings → Keyboard** and the show/hide shortcut in **Settings → General**. RuHover and RuSpeak have their own shortcuts under **Dictionary** and **Speech**.
 - Windows may block input into elevated or secure windows. Some games and custom text fields ignore Unicode input.
 
 </details>
@@ -199,7 +213,7 @@ Get-FileHash .\RuKeyboard-windows-x64.zip -Algorithm SHA256
 
 ## Privacy
 
-**Turn off RU Bind before entering passwords.** Its key highlights are visible to anyone watching the screen. The Windows keyboard hook runs while RU Bind is active, including while hidden if you opt in to tray typing. RuKeyboard doesn’t log or transmit keystrokes.
+**Hide the keyboard or disable highlights before entering sensitive text.** Anyone watching the keyboard can see highlighted positions. Native uses Raw Input only for visible feedback. Portable installs a keyboard hook while translating, including in the tray if you allow it. RuKeyboard does not log or transmit keystrokes. [Switch back or remove the layouts](docs/Guide.txt).
 
 RuHover and RuSpeak start disabled until enabled in setup or Settings. The local vocabulary file (`RuKeyboard.ini.words`) is unencrypted. Keep it private when copying a portable installation. They request selected text through Windows UI Automation when you invoke them. Copying and pasting are explicit actions. The default speech worker runs locally. It keeps recent single-word audio in memory and exits when idle. An [optional external speech program](docs/Experimental.md) receives the text you select and may send it online.
 
@@ -212,7 +226,7 @@ cd src
 build.cmd
 ```
 
-The result is `src\RuKeyboard.exe`. For local RuHover tests, copy the [small starter dictionary](data/RuKeyboard.dict) beside it. Use `build.cmd test` for `RuKeyboardTest.exe` with its own INI. Exit the regular copy first to free the global shortcuts.
+This builds the portable app. For Native, [build the layouts and MSI first](docs/Development.md). The result is `src\RuKeyboard.exe`. For local RuHover tests, copy the [small starter dictionary](data/RuKeyboard.dict) beside it. Use `build.cmd test` for `RuKeyboardTest.exe` with its own INI. Exit the regular copy first to free the global shortcuts.
 
 For the same offline voices as the published app, open **Downloads → Repair bundled voices → Repair** in your build. See [Packaging and resource updates](docs/Distribution.md) for the release checks and upstream model build.
 

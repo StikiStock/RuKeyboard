@@ -1,3 +1,58 @@
+# Developing RuBind
+
+Start with the [architecture decision](NativeInput.md), [test card](NativeTesting.md)
+and [verification report](NativeReport.md). All release gates apply to the development
+branch. The legacy engineering notes below document earlier versions.
+
+## Build the optional Windows layouts
+
+Use Debian 13, Python 3.12 or 3.13, msitools and wixl 0.106, and Zig 0.13.0.
+From the repository root in an isolated Python environment with Zig on PATH:
+
+```sh
+python -m pip install pefile==2024.8.26 olefile==0.47
+python native/build.py
+python tests/native_tables.py
+python native/package.py
+```
+
+The build pins the Microsoft SDK keyboard header and its digest. For an offline
+rebuild, provide the matching header at `native/out/kbd.h`. The generator validates
+the scan rows and permutations from `src/layout.h`. Zig compiles static type-4
+tables with MS preprocessing extensions, then LLD produces a read-execute data
+section matching the WDK sample and a relocation section. A split text/data build
+failed LoadKeyboardLayout on Windows Server. The PE test reads the resulting DLL
+bytes directly. The MSI build fixes timestamps and derives a repeatable package
+code. When changing the MSI or its payload, issue a new ProductCode and higher
+ProductVersion, update the version checks and keep the UpgradeCode and component
+GUIDs stable. Test an actual upgrade before distribution.
+
+Copy the matching `pins.h` into `native/out/` on the Windows build host before
+running `src\\build.cmd` and `src\\build.cmd test`. Place `RuBind.msi` next to
+the app. Without pins, setup is unavailable and Portable still works. Do not mix
+pins or installers across builds. The CI package includes exactly one MSI.
+
+## Runtime boundaries
+
+- `native_setup.h` checks processor architecture, machine MSI ownership, IDs,
+  file paths and digests. Maintenance uses Windows Installer with a pinned,
+  read-locked local MSI. No custom action, downloaded helper or runtime compiler.
+- `portable_input.h` owns the low-level hook. It checks foreground layout on each
+  physical event, independent of the UI timer. `native_input.h` observes Windows,
+  tracks the previous input language in memory and requests foreground switches.
+  Alternate device IDs use the Windows Fxxx convention. Treat this as a runtime
+  assumption to recheck on supported client builds. Never identify by Russian
+  language alone.
+- `input_settings.h` stages engine and highlighting separately from CustomV1.
+  New keys InputEngine, NativePreset and Highlight are additive. No automatic
+  language-list edits, forced hotkey resets or launch-time elevation.
+- Run `tests\\check.cmd` locally. CI additionally runs Windows Installer lifecycle
+  tests on throwaway runners, ToUnicodeEx, a focused EDIT window, dialog captures,
+  app startup, lookup, Firefox selection, speech and final ZIP inventory tests.
+  Do not point the machine-level test fixtures at a personal PC.
+
+---
+
 # RuKeyboard development review
 
 Base [1.3.1](https://github.com/StikiStock/RuKeyboard/releases/tag/1.3.1), a45d308. The eight commits and five stable releases culminate in the hint visibility and toolbar rendering patch. No deployed Pages site, workflow or website branch was present at inspection. Keep this review on the development branch.

@@ -2,32 +2,36 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RuKeyboard · Type, read and hear Russian on Windows</title>
+<title>RuKeyboard · Type, understand and hear Russian on Windows</title>
 <meta name="description" content="Type Russian on a QWERTY keyboard, hear it read aloud and look up words in Persian or English. Works offline on Windows 10 and 11.">
 <link rel="icon" href="images/logo-light.svg">
 <link rel="stylesheet" href="style.css">
 <style>#learning p{max-width:740px;margin-top:18px}#learning p[lang="fa"]{line-height:1.9}details a{text-decoration:underline}</style>
 <header>
   <a class="brand" href="./"><picture><source media="(prefers-color-scheme: dark)" srcset="images/logo.svg"><img src="images/logo-light.svg" alt="" width="34" height="34"></picture>RuKeyboard</a>
-  <nav><a href="#practice">Bind mode</a><a href="#questions">FAQ</a><a href="https://github.com/StikiStock/RuKeyboard">GitHub</a></nav>
+  <nav><a href="#practice">RuBind</a><a href="#questions">FAQ</a><a href="https://github.com/StikiStock/RuKeyboard">GitHub</a></nav>
 </header>
 <main>
 <section class="hero">
-  <h1>Your keyboard. <em>Russian letters.</em></h1>
+  <h1>Type, understand and <em>hear Russian.</em></h1>
   <p>Type in Russian, check a word and hear it in a sentence.<br>
-  A portable, native Windows app with two offline voices.</p>
-  <div class="example"><span>Type</span> <kbd>privet</kbd> <span>on your keyboard and get</span> <em lang="ru">привет</em></div>
-  <a class="download" href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Download for Windows x64</a>
+  RuBind, RuHover and RuSpeak work offline in one Windows app.</p>
+  <div class="example"><span>Type</span> <kbd>priwet</kbd> <span>on your keyboard and get</span> <em lang="ru">привет</em></div>
+  <a class="download" href="https://github.com/StikiStock/RuKeyboard/releases/latest/download/RuKeyboard-windows-x64.zip"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Download stable v2.0.3 for Windows x64</a>
   <small>Windows 10 &amp; 11 · Right-click the ZIP → <strong>Extract All</strong> → open <strong>RuKeyboard.exe</strong></small>
   <figure>
-    <img id="preview" src="images/mist.png" width="676" height="240" alt="RuKeyboard in Mist in Bind mode with Phonetic selected and P highlighting п">
+    <img id="preview" src="images/mist.png" width="676" height="240" alt="RuKeyboard in Mist in RuBind with Phonetic selected and P highlighting п">
     <figcaption>Theme preview <span id="choices" role="group" aria-label="Keyboard theme"></span><output id="theme">Mist</output></figcaption>
   </figure>
 </section>
 <section id="practice">
-  <h2>Using <em>Bind mode</em></h2>
+  <h2>Type with <em>RuBind</em></h2>
   <article>
-    <div><h3>Switch with one shortcut</h3><p>Leave Windows set to English. Choose Phonetic in RuKeyboard and click a text field in your app. Press <kbd>Ctrl + Alt + R</kbd> or click the keyboard icon. When it shows RU, your physical keys type Russian. Press the shortcut again to type English. If the shortcut is taken, use the button or set another shortcut in Settings → Keyboard.</p></div>
+    <div><h3>Native Windows input · Preview</h3><p>The development build adds two optional Windows keyboards. After installing, add Standard or Phonetic in Windows language settings. Switch with <kbd>Win + Space</kbd> and keep typing even after closing RuKeyboard. Windows handles held keys. <a href="https://github.com/StikiStock/RuKeyboard/blob/development/native-input/docs/NativeTesting.md">Read the testing guide</a>.</p></div>
+    <div><h3>Portable input · Stable</h3><p>No installation required. Focus a text field and press <kbd>Ctrl + Alt + R</kbd>. Press it again to stop. Use the layout editor to customize the 33 letters. The stable download includes Portable input.</p></div>
+  </article>
+  <article>
+    <div><h3>Mark the stressed vowel</h3><p>Press backslash just after the vowel, or click Ударение. Try <span lang="ru">молоко́</span>. Tap once in Native because holding the key can repeat the mark.</p></div>
     <img src="images/physical.png" alt="Physical mode with F highlighted on а" loading="lazy">
   </article>
   <article id="compare">
@@ -35,12 +39,12 @@
       <h3>One word, two layouts</h3>
       <p>Compare the keys for <span lang="ru">привет</span> (hello). In RuKeyboard, choose your layout in Settings → Keyboard.</p>
       <fieldset>
-        <legend>Preview a Bind mode layout</legend>
+        <legend>Preview a RuBind layout</legend>
         <label><input type="radio" name="layout" value="phonetic" checked> Phonetic</label>
         <label><input type="radio" name="layout" value="standard"> Standard</label>
       </fieldset>
       <p aria-live="polite">
-        <span class="phonetic">Type <kbd>privet</kbd>. The P key types <strong lang="ru">п</strong>.</span>
+        <span class="phonetic">Type <kbd>priwet</kbd>. The P key types <strong lang="ru">п</strong>.</span>
         <span class="standard">Type <kbd>ghbdtn</kbd>. The G key types <strong lang="ru">п</strong>.</span>
       </p>
     </div>
@@ -63,8 +67,8 @@
   <h2>Questions</h2>
   <details><summary>What comes in the ZIP?</summary><p>RuKeyboard, English and Persian dictionaries, two Tiny-Voca voices, their runtime, the guide and license notices. Keep the whole folder together. On first launch, choose a dictionary, preview a voice and pick your shortcuts. You can skip setup and return to it from the tray. The app is unsigned. The <a href="https://github.com/StikiStock/RuKeyboard/releases/latest">release notes</a> include SHA-256 checksums.</p></details>
   <details><summary>How do I upgrade?</summary><p>Choose Exit from the tray. Back up modified dictionaries, then extract the entire ZIP into the same folder. Keep your settings and vocabulary.</p></details>
-  <details><summary>Where does my typing go?</summary><p>Click a text field in another app first. You can also click the on-screen letters with Bind mode off. RuKeyboard sends Unicode input there without touching the clipboard. Some games, elevated windows and secure fields may reject it. The images here are screenshots of the Windows app.</p></details>
-  <details><summary>Does it record keystrokes?</summary><p>No. Bind mode (called physical keyboard mode in Settings) uses a keyboard hook while active, including in the tray if you enable hidden typing. It highlights keys onscreen, so turn it off before entering sensitive information. Speech and dictionary lookup work offline. Bookmarks and optional lookup history are stored locally. Only installing or repairing a pack contacts GitHub through the download manager. Each archive is checked against a SHA-256 value built into the app. An optional external speech program has its own privacy practices.</p></details>
+  <details><summary>Where does my typing go?</summary><p>Click a text field in another app first. You can also click the on-screen letters with RuBind off. On-screen clicks and Portable send Unicode text without touching the clipboard. Native leaves physical events to Windows. Some games, elevated windows and secure fields may reject it. The images here are screenshots of the Windows app.</p></details>
+  <details><summary>Does it record keystrokes?</summary><p>No. Portable uses a keyboard hook while enabled. Native uses Windows layout tables and only needs Raw Input for visible feedback. It highlights keys onscreen, so turn it off before entering sensitive information. Speech and dictionary lookup work offline. Bookmarks and optional lookup history are stored locally. Only installing or repairing a pack contacts GitHub through the download manager. Each archive is checked against a SHA-256 value built into the app. An optional external speech program has its own privacy practices.</p></details>
   <details><summary>How do I hide the keyboard?</summary><p>Press <kbd>Ctrl + Alt + K</kbd> to hide or show it. On fresh installs, closing the window hides it in the tray and RuKeyboard launches at sign-in. Change either setting in General. Right-click the tray icon and choose Exit to quit.</p></details>
 </section>
 </main>
