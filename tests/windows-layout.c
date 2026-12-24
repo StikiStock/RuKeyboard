@@ -26,12 +26,26 @@ int main(void) {
     assert(h);
     SetForegroundWindow(h);
     SetFocus(h);
+    DWORD session;
+    ProcessIdToSessionId(GetCurrentProcessId(),&session);
+    printf("Session %ld, active %d, focus %d, foreground %d, loaded %d\n",
+           session,GetActiveWindow()==h,GetFocus()==h,GetForegroundWindow()==h,GetKeyboardLayoutList(0,NULL));
     HKL old = GetKeyboardLayout(0);
     for (int i=0; i<2; ++i) {
+        SetLastError(0);
         HKL layout = LoadKeyboardLayoutW(i ? L"A7B20419" : L"A7B10419", KLF_ACTIVATE);
         printf("Layout %d HKL %p, last error %ld\n",i,layout,GetLastError());
         fflush(stdout);
-        assert(layout && HIWORD((ULONG_PTR)layout)==0xf7b1+i);
+        if (!layout) {
+            HKL control = LoadKeyboardLayoutW(L"00000419",KLF_ACTIVATE);
+            printf("Built-in Russian control HKL %p, last error %ld\n",control,GetLastError());
+            if (control) {
+                ActivateKeyboardLayout(old,0);
+                UnloadKeyboardLayout(control);
+            }
+            return 2;
+        }
+        assert(HIWORD((ULONG_PTR)layout)==0xf7b1+i);
         for (int r=0;r<3;r++) {
             for (int col=0;scans[r][col];col++) {
                 for (int mask=0;mask<4;mask++) {

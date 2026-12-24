@@ -62,6 +62,7 @@ def build():
         run('zig','cc','-target','x86_64-windows-gnu','-Oz','-fms-extensions','-Wno-invalid-token-paste','-ffreestanding','-fno-stack-protector',
             '-fno-sanitize=all','-I.','-c','../layout.c','-o',name+'.obj')
         run('zig','lld-link','/dll','/noentry','/nodefaultlib','/machine:x64','/subsystem:native',
+            '/merge:.rdata=.data','/merge:.text=.data','/section:.data,RE',
             '/timestamp:0','/release','/dynamicbase','/nxcompat','/export:KbdLayerDescriptor,@1',
             '/out:'+name+'.dll',name+'.obj')
         print(name, sha256((OUT / (name+'.dll')).read_bytes()).hexdigest())
