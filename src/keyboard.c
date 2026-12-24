@@ -743,7 +743,7 @@ static INT_PTR CALLBACK preferences(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case 246:
         case 247:
-            manageLayouts(h,LOWORD(wp)==247);
+            maintainInput(h,LOWORD(wp)==247);
             if (LOWORD(wp)==247 && setupState()==ABSENT)
                 SendDlgItemMessageW(h,243,CB_SETCURSEL,0,0);
             selectInputPage(h,TRUE);

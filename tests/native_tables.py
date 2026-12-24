@@ -16,6 +16,8 @@ def verify(name, expected):
     assert opt.CheckSum and pe.verify_checksum() and not opt.AddressOfEntryPoint
     assert all(not opt.DATA_DIRECTORY[i].Size for i in [1,9,12,13])
     assert opt.DATA_DIRECTORY[5].Size
+    assert [sec.Name.rstrip(b'\0') for sec in pe.sections] == [b'.data',b'.reloc']
+    assert pe.sections[0].Characteristics & 0xE0000000 == 0x60000000
     export, = pe.DIRECTORY_ENTRY_EXPORT.symbols
     assert (export.name, export.ordinal) == (b'KbdLayerDescriptor',1)
     # Pinned x64 compiler emits lea rax,[rip+disp32] followed by ret.

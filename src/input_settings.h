@@ -3,6 +3,7 @@
 static BOOL nativeEngine, highlight = TRUE;
 static int nativePreset;
 static void configureEngine(BOOL changed);
+static void maintainInput(HWND h,BOOL remove);
 static void selectInputPage(HWND h, BOOL visible) {
     BOOL native = SendDlgItemMessageW(h,243,CB_GETCURSEL,0,0)==1;
     int portableOnly[]={212,238,239,242};

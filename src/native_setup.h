@@ -81,7 +81,7 @@ static enum SetupState setupState(void) {
         BOOL hasId=regText(sub,L"Layout Id",id,ARRAYSIZE(id));
         BOOL hasFile=regText(sub,L"Layout File",dll,ARRAYSIZE(dll));
         for (int j=0;j<2;j++) {
-            BOOL sameId = hasId && wcstoul(id,NULL,16)==0x7b1+j;
+            BOOL sameId = hasId && wcstoul(id,NULL,16)==wcstoul(profiles[j].id,NULL,16);
             BOOL sameFile = hasFile && !lstrcmpiW(dll,profiles[j].file);
             if (lstrcmpiW(key,profiles[j].key)) {
                 if (sameId || sameFile) collision=TRUE;
@@ -150,6 +150,7 @@ static UINT runPackage(HWND owner, enum SetupState state, BOOL remove) {
     lstrcpyW(wcsrchr(path,L'\\')+1,L"RuBind.msi");
     HANDLE f=INVALID_HANDLE_VALUE;
     if (!remove) {
+        if (path[1]!=L':' || path[2]!=L'\\') return ERROR_INSTALL_PACKAGE_INVALID;
         f=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,
                       FILE_FLAG_OPEN_REPARSE_POINT,NULL);
         if (f==INVALID_HANDLE_VALUE) return ERROR_INSTALL_PACKAGE_OPEN_FAILED;

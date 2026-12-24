@@ -29,6 +29,7 @@ static void observeInput(void) {
     if (nativeEngine && current && next<0 && PRIMARYLANGID(LOWORD((ULONG_PTR)current))!=LANG_RUSSIAN &&
         fg!=mainWin && fg!=dialog && !menuActive)
         previousLayout=current;
+    BOOL wasWatching=watching;
     if (changed) {
         rawWatch(FALSE);
         observed=next;
@@ -36,28 +37,29 @@ static void observeInput(void) {
     }
     rawWatch(visibleInput && nativeEngine && observed>=0 && !editor && !menuActive &&
              fg!=dialog && (highlight || options.sounds));
-    if (watching && changed) {
+    if (watching && (!wasWatching || changed)) {
         hardwareCaps=(GetKeyState(VK_CAPITAL)&1)!=0;
-        hardwareShift=isHeld(VK_SHIFT);
+        lit[42]=isHeld(VK_LSHIFT);
+        lit[54]=isHeld(VK_RSHIFT);
+        hardwareShift=lit[42] || lit[54];
     }
-    if (changed && visibleInput) refreshLayout();
+    if ((changed || watching!=wasWatching) && visibleInput) refreshLayout();
 }
 static void inputVisibility(BOOL visible) {
     visibleInput=visible;
     KillTimer(mainWin,INPUT_TICK);
     if (!visible) {
         rawWatch(FALSE);
-        if (nativeEngine) {
-            observed=-1;
-            bindTip();
-        }
+        observed=-1;
+        bindTip();
         return;
     }
-    if (nativeAvailable || nativeEngine) SetTimer(mainWin,INPUT_TICK,200,NULL);
+    if (nativeAvailable) SetTimer(mainWin,INPUT_TICK,200,NULL);
     observeInput();
+    refreshLayout();
 }
 static void configureEngine(BOOL changed) {
-    if (changed) {
+    if (changed || (physicalHook && !options.trayBind && !IsWindowVisible(mainWin))) {
         KillTimer(mainWin,SWITCH_CHECK);
         previousLayout=requestedLayout=NULL;
         requestedFocus=NULL;
@@ -66,10 +68,11 @@ static void configureEngine(BOOL changed) {
         rawWatch(FALSE);
     }
     if (nativeEngine && physicalHook) suspendPhysical();
+    if (!changed && physicalWanted && !physicalHook && !editor &&
+        (options.trayBind || IsWindowVisible(mainWin))) setPhysical(TRUE);
     nativeAvailable=setupState()==READY;
     inputVisibility(IsWindowVisible(mainWin));
     bindTip();
-    refreshLayout();
 }
 static void rawFeedback(HRAWINPUT input) {
     if (!watching || !visibleInput || !nativeEngine || observed<0 || editor || menuActive ||
@@ -103,7 +106,7 @@ static void verifySwitch(void) {
         warn(mainWin,L"The focused app did not switch. Use Win+Space or the Windows language selector.");
 }
 static void toggleInput(void) {
-    if (installing) return;
+    if (installing || editor) return;
     HWND fg=GetForegroundWindow();
     HKL current=foregroundLayout(fg);
     if (!nativeEngine) {
@@ -149,4 +152,13 @@ static void toggleInput(void) {
     requestedFocus=focus;
     requestedLayout=target;
     if (!SetTimer(mainWin,SWITCH_CHECK,600,NULL)) verifySwitch();
+}
+
+static void maintainInput(HWND h,BOOL remove) {
+    if (installing) return;
+    if (physicalHook) suspendPhysical();
+    rawWatch(FALSE);
+    manageLayouts(h,remove);
+    // Installation is independent of the settings draft, including on Cancel.
+    configureEngine(FALSE);
 }

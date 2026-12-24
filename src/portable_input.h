@@ -38,8 +38,9 @@ static LRESULT CALLBACK translatePhysical(int code, WPARAM event, LPARAM data) {
     // Check synchronously on every down. A queued language notification or a
     // display timer may lag behind Win+Space, especially with per-app layouts.
     DWORD tid = fg ? GetWindowThreadProcessId(fg,NULL) : 0;
-    BOOL native = tid && profileIndex(GetKeyboardLayout(tid))>=0;
-    BOOL skip = native || !tid || menuActive || recording || !fg || fg == mainWin || fg == dialog ||
+    HKL target = tid ? GetKeyboardLayout(tid) : NULL;
+    BOOL native = profileIndex(target)>=0;
+    BOOL skip = native || !target || menuActive || recording || !fg || fg == mainWin || fg == dialog ||
                 (!options.trayBind && !IsWindowVisible(mainWin)) || (dialog && GetAncestor(fg, GA_ROOTOWNER) == mainWin);
     if (vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_SHIFT) {
         UINT side = vk == VK_RSHIFT || (vk == VK_SHIFT && scan == 0x36) ? 2 : 1;
@@ -165,4 +166,3 @@ static void setPhysical(BOOL on) {
     bindTip();
     refreshLayout();
 }
-
