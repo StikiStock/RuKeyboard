@@ -61,7 +61,8 @@ int main(void) {
         assert(character(layout,53,0,1)=='.' && character(layout,53,1,1)==',');
         assert(character(layout,7,1,0)=='?' && character(layout,5,1,0)==';');
         SetWindowTextW(h,L"молоко");
-        SendMessageW(h,EM_SETSEL,(WPARAM)-1,-1);
+        int end = GetWindowTextLengthW(h);
+        SendMessageW(h,EM_SETSEL,end,end);
         for (int n=0;n<2;n++) {
             WCHAR acute = character(layout,43,0,n);
             assert(acute==0x301);
@@ -69,6 +70,7 @@ int main(void) {
         }
         WCHAR text[32];
         GetWindowTextW(h,text,ARRAYSIZE(text));
+        printf("After insertion: length=%d last two U+%04X U+%04X\n",GetWindowTextLengthW(h),text[6],text[7]); fflush(stdout);
         assert(!wcscmp(text,L"молоко\x0301\x0301"));
         SendMessageW(h,WM_CHAR,VK_BACK,1);
         printf("Edit length after Backspace: %d\n", GetWindowTextLengthW(h));
