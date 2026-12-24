@@ -1,11 +1,12 @@
 name: Windows app, voices and dictionaries
 on:
   push:
-    branches: [main]
-    paths: ['docs/releases/v*.md']
+    branches: [main, development/native-input]
+    paths: ['docs/releases/v*.md','src/**','native/**','tests/**','tools/**','.github/workflows/windows-check.yml']
   pull_request:
     paths:
       - 'src/**'
+      - 'native/**'
       - 'tests/**'
       - 'data/**'
       - 'tools/**'
@@ -17,6 +18,56 @@ permissions:
   contents: read
 
 jobs:
+  layouts:
+    runs-on: ubuntu-latest
+    container: python:3.12-slim-trixie
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify reproducible keyboard tables and MSI
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends wixl msitools
+          pip install ziglang==0.13.0 pefile==2024.8.26 olefile==0.47
+          ln -s "$(python -c 'import ziglang,os; print(os.path.dirname(ziglang.__file__))')/zig" /usr/local/bin/zig
+          for pass in 1 2; do
+            python native/build.py
+            python tests/native_tables.py
+            python native/package.py
+            sha256sum native/out/*.dll native/out/RuBind.msi > pass-$pass
+          done
+          diff pass-1 pass-2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: layout-components
+          path: |
+            native/out/*.dll
+            native/out/RuBind.msi
+            native/out/pins.h
+          if-no-files-found: error
+          retention-days: 7
+
+  lifecycle:
+    needs: layouts
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: layout-components
+          path: native/out
+      - name: Test Windows Installer and ToUnicodeEx on a disposable runner
+        shell: pwsh
+        run: |
+          clang -DUNICODE -D_UNICODE -finput-charset=UTF-8 tests/windows-layout.c -luser32 -o windows-layout.exe
+          if ($LASTEXITCODE) { exit 1 }
+          ./tests/native-install.ps1
+
   downloads:
     runs-on: windows-2022
     timeout-minutes: 5
@@ -28,12 +79,17 @@ jobs:
         shell: pwsh
         run: ./tests/packs.ps1
   windows:
+    needs: layouts
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: layout-components
+          path: native/out
       - name: Install both live dictionaries and the pinned voice runtime
         shell: pwsh
         run: ./tests/packs.ps1 -LiveRoot installed
@@ -185,8 +241,8 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [windows, downloads]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [windows, downloads, lifecycle]
+    if: false  # Development builds never publish
     runs-on: ubuntu-latest
     permissions:
       contents: write
